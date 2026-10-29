@@ -102,6 +102,11 @@ struct FreeMicApp: App {
         }
         _audio = StateObject(wrappedValue: manager)
 
+        // Preview the connect card without pairing anything.
+        if CommandLine.arguments.contains("--demo-card") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { manager.previewConnectCard() }
+        }
+
         // 🥚 Easter egg: arm the global ⌃K → keyboard-backlight toggle. Deferred
         // to the next runloop tick so the app's Carbon event target is ready.
         DispatchQueue.main.async { KeyboardLightEgg.shared.start() }

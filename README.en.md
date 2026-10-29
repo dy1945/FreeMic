@@ -25,6 +25,7 @@ FreeMic's idea is simple: **keep the mic input on the built-in microphone so the
 - 🤖 **Auto-revert after calls**: when the Bluetooth headset mic is released (video meeting / call ends), the input automatically switches back to the built-in mic, returning the headset to high-quality A2DP — **app-agnostic**, works with any conferencing app or system call (on by default, can be turned off in the panel)
 - 🚦 **A2DP / HFP awareness**: see at a glance whether the headset is in **A2DP high-quality** or **HFP call mode** (degraded) — the header status line plus the menu-bar glyph (green = A2DP, amber = HFP). Detection combines the CoreAudio output sample rate (telephony rates mean call mode) with the Bluetooth mic's running state, so one signal covers the other
 - 🔍 **Offender attribution**: when an app opens the Bluetooth mic *directly* — bypassing the default-input lock, as some meeting / voice apps do — an amber banner **names the culprit** (via the macOS 12+ AudioProcessObject API), optionally as a system notification (on by default; the permission prompt only appears on the first real event). A "last mic grab" note stays behind afterwards so you can settle the score later
+- 🎉 **Connect card (à la FreeBuds lid-open pop-up)**: the moment a Bluetooth headphone connects, a black card grows out of the notch: the charging case flips open, both buds pop out and hover, and the Left / Right / Case battery rings sweep up with counting numbers. Hover pauses it, a click dismisses it, and it shrinks back into the notch after ~6s. Over-ear headphones get a headphones glyph instead; devices that only report one combined level (most FreeBuds) show a single ring. Click the headphone icon at the top-left of the panel to replay it anytime (on by default, can be turned off in the panel)
 - 🏝️ **Dynamic Island volume HUD**: when you change the volume, a pill drops from the top of the screen (notch / Dynamic Island area) showing the current **output device name** and volume (**progress bar + percentage**), auto-dismissing after ~1.6s. A single reused window, event-driven, intentionally lightweight
 - 🌐 **中文 / English UI**: follows the system language by default, switchable on the fly via "语言 / Language" in the panel
 - 🔄 **Auto-refresh** when devices are plugged/unplugged or the system switches devices (CoreAudio listeners, no manual refresh needed)
@@ -68,6 +69,7 @@ Drag `FreeMic.app` into `System Settings → General → Login Items`.
 | `Sources/FreeMic/CoreAudioHelpers.swift` | Typed wrappers over the CoreAudio HAL property API |
 | `Sources/FreeMic/PopoverView.swift` | The fresh-styled panel UI |
 | `Sources/FreeMic/VolumeHUD.swift` | Dynamic-Island-style volume HUD (`NSPanel` + SwiftUI) |
+| `Sources/FreeMic/ConnectCard.swift` | Headphone connect card (case opens, buds pop out, battery rings) |
 | `Sources/FreeMic/Localization.swift` | Lightweight in-code 中文 / English string table |
 | `icon_build/MakeIcon.swift` | Script generating the app icon + menu-bar template via CoreGraphics |
 | `Resources/AppIcon.icns` | App icon bundled into the `.app` |

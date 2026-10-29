@@ -37,7 +37,7 @@ struct BatteryReading: Equatable {
 /// per-bud / case levels is conclusive; otherwise a small known-model table on
 /// the device name decides, falling back to `.unknown` (labelled neutrally so we
 /// never mislabel a single value as the charging case).
-private func bt_classifyForm(name: String, hasPerBud: Bool, hasCase: Bool) -> BatteryReading.Form {
+func bt_classifyForm(name: String, hasPerBud: Bool, hasCase: Bool) -> BatteryReading.Form {
     if hasPerBud || hasCase { return .earbuds }
     let n = name.lowercased()
     let overEar = ["airpods max", "wh-", "wh1000", "quietcomfort", "qc35", "qc45",

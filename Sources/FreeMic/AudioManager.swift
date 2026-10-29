@@ -96,6 +96,19 @@ final class AudioManager: ObservableObject {
     private static let hfpNotifyKey = "hfpDegradeNotify"
     private var didRequestNotifyAuth = false
 
+    /// Setting: play the FreeBuds-style connect card when a Bluetooth headphone
+    /// becomes the output. Persisted; defaults ON.
+    @Published var connectCardEnabled: Bool {
+        didSet { UserDefaults.standard.set(connectCardEnabled, forKey: Self.connectCardKey) }
+    }
+    private static let connectCardKey = "connectCardOnConnect"
+    /// Created lazily on the first connect, so launch stays cheap.
+    private lazy var connectCard = ConnectCardController()
+    /// The Bluetooth output seen on the last refresh (nil = not Bluetooth), so
+    /// only a real connect transition plays the card — never the launch state.
+    private var lastBluetoothOutput: String?
+    private var didInitialRefresh = false
+
     /// Nominal-sample-rate listener bound to the current output device — fires
     /// when a Bluetooth headset flips between A2DP (44.1/48kHz) and HFP (8/16kHz).
     private var profileListener: AudioObjectPropertyListenerBlock?
@@ -124,6 +137,10 @@ final class AudioManager: ObservableObject {
             defaults.set(true, forKey: Self.hfpNotifyKey)      // default ON
         }
         hfpNotifyEnabled = defaults.bool(forKey: Self.hfpNotifyKey)
+        if defaults.object(forKey: Self.connectCardKey) == nil {
+            defaults.set(true, forKey: Self.connectCardKey)    // default ON
+        }
+        connectCardEnabled = defaults.bool(forKey: Self.connectCardKey)
 
         refresh()
         ca_addSystemListener(kAudioHardwarePropertyDevices) { [weak self] in self?.refresh() }
@@ -145,6 +162,7 @@ final class AudioManager: ObservableObject {
         outputIsBluetooth = isBluetooth(ca_transportType(outID))
         updateOutputVolumeState(outID)   // silent — no HUD on device refresh
         reconcileVolumeMonitor(outID)
+        handleConnectTransition()
 
         currentInputID = ca_defaultDevice(kAudioHardwarePropertyDefaultInputDevice)
         inputDevices = ca_allDevices()
@@ -178,7 +196,40 @@ final class AudioManager: ObservableObject {
             DispatchQueue.main.async {
                 guard let self, self.outputIsBluetooth else { return }
                 if self.battery != reading { self.battery = reading }
+                self.connectCard.update(battery: reading, for: name)
             }
+        }
+    }
+
+    // MARK: - Connect card (FreeBuds-style pop-up)
+
+    /// Plays the connect card when the output just became a (different)
+    /// Bluetooth headphone; dismisses it when the headphone goes away. The
+    /// battery is usually not read yet — `refreshBattery` fills it in.
+    private func handleConnectTransition() {
+        let current: String? = outputIsBluetooth ? outputName : nil
+        defer {
+            lastBluetoothOutput = current
+            didInitialRefresh = true
+        }
+        guard current != lastBluetoothOutput else { return }
+        if let name = current {
+            guard didInitialRefresh, connectCardEnabled else { return }
+            connectCard.show(deviceName: name, battery: BatteryReading())
+        } else {
+            connectCard.dismiss()
+        }
+    }
+
+    /// Replays the connect card on demand (panel header, `--demo-card`). Uses
+    /// the live headphone when there is one, else a sample FreeBuds reading.
+    func previewConnectCard() {
+        if outputIsBluetooth {
+            connectCard.show(deviceName: outputName, battery: battery, loaded: !battery.isEmpty, force: true)
+            refreshBattery()
+        } else {
+            let demo = BatteryReading(single: nil, left: 86, right: 79, caseLevel: 52, form: .earbuds)
+            connectCard.show(deviceName: "HUAWEI FreeBuds Pro 3", battery: demo, force: true)
         }
     }
 
@@ -447,6 +498,8 @@ final class AudioManager: ObservableObject {
         outputMuted = newMuted
 
         guard changed, outputHasVolume else { return }
+        // Both live at the top-center; the volume feedback wins.
+        if connectCard.isShowing { connectCard.dismiss() }
         volumeHUD.show(deviceName: outputName,
                        volume: outputVolume,
                        muted: outputMuted,

@@ -1,5 +1,18 @@
 # 更新日志 · Changelog
 
+## v0.0.8 — 🎉 连接动效卡片 / Connect card
+
+- 致敬 FreeBuds 开盖弹窗：蓝牙耳机连上 Mac 的瞬间，刘海里「长」出一张黑色卡片——胶囊先从刘海尺寸展开成卡片，充电盒翻盖，两只耳机错峰弹出并缓慢悬浮，左耳 / 右耳 / 充电盒电量圆环依次转满、百分比数字同步跳动。悬停暂停倒计时，单击立刻收起，约 6 秒后自动缩回刘海；无刘海机型从屏幕顶边垂下。
+  A nod to the FreeBuds lid-open pop-up: as soon as a Bluetooth headphone connects, a black card grows out of the notch — the pill expands into a card, the case lid flips open, the buds pop out one after the other and hover, and the Left / Right / Case battery rings sweep up with counting percentages. Hover pauses the countdown, a click dismisses it, and it shrinks back into the notch after ~6s (it hangs from the top edge on Macs without a notch).
+- 电量往往要 1–2 秒才读到（第三方耳机走 `system_profiler`），卡片先显示「正在读取电量…」，读到后圆环再动画填充；只报总电量的耳机显示单个圆环，头戴式耳机换成耳机图标入场。
+  Battery often takes a second or two to read (third-party headsets go through `system_profiler`), so the card shows “Reading battery…” and animates the rings in once it arrives. Single-level devices get one ring; over-ear headphones get a headphones glyph.
+- 只在真实的连接切换时弹出（启动时已连接不弹），同一耳机 30 秒内不重复弹；调音量时让位给音量胶囊。尊重「减弱动态效果」辅助功能设置（关闭悬浮动画）。
+  Plays only on a real connect transition (not for the state at launch), at most once per device per 30s, and yields to the volume HUD. Honors “Reduce motion” (no idle hover).
+- 点击面板左上角的耳机图标可随时重播；新增设置项「连接耳机时弹出动画卡片」（`UserDefaults` 键 `connectCardOnConnect`，默认开）；`FreeMic --demo-card` 启动即预览。
+  Click the headphone icon at the panel's top-left to replay it; new setting “Show card when headphones connect” (`UserDefaults` key `connectCardOnConnect`, default on); `FreeMic --demo-card` previews it on launch.
+
+---
+
 ## v0.0.7 — A2DP / HFP 状态感知与占用归因 / A2DP / HFP awareness & offender attribution
 
 - 🚦 **实时 profile 显示**：面板头部与菜单栏图标直接告诉你耳机此刻是 **A2DP 高音质**（绿色）还是 **HFP 通话模式**（琥珀色，音质降级）。判定用双重信号：蓝牙输出的 CoreAudio 采样率（< 32kHz 即通话模式）+ 蓝牙麦的 IO 占用状态，任一成立即判 HFP，避免单一信号滞后。

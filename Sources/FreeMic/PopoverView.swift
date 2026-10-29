@@ -130,6 +130,9 @@ struct PopoverView: View {
             settingRow(loc.t("音质降级（HFP）时通知我", "Notify when audio degrades (HFP)"),
                        isOn: $audio.hfpNotifyEnabled)
 
+            settingRow(loc.t("连接耳机时弹出动画卡片", "Show card when headphones connect"),
+                       isOn: $audio.connectCardEnabled)
+
             languageRow
 
             if audio.autoRevertNotice {
@@ -189,14 +192,19 @@ struct PopoverView: View {
 
     private var header: some View {
         HStack(spacing: 12) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(accent.opacity(0.15))
-                    .frame(width: 46, height: 46)
-                Image(systemName: audio.outputIsBluetooth ? "airpodspro" : "headphones")
-                    .font(.system(size: 21))
-                    .foregroundStyle(accent)
+            Button { audio.previewConnectCard() } label: {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(accent.opacity(0.15))
+                        .frame(width: 46, height: 46)
+                    Image(systemName: audio.outputIsBluetooth ? "airpodspro" : "headphones")
+                        .font(.system(size: 21))
+                        .foregroundStyle(accent)
+                }
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .help(loc.t("播放连接动画", "Play the connect animation"))
             VStack(alignment: .leading, spacing: 3) {
                 Text(audio.outputIsBluetooth ? audio.outputName : loc.t("未连接蓝牙耳机", "No Bluetooth headphones"))
                     .font(.system(size: 14, weight: .semibold))
