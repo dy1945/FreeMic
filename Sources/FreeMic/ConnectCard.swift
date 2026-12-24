@@ -463,9 +463,9 @@ private struct Glow: View {
 private let porcelain = LinearGradient(colors: [.white, Color(white: 0.80)],
                                        startPoint: .topLeading, endPoint: .bottomTrailing)
 
-/// Pebble-shaped charging case whose lid flips open and releases two stem buds.
-/// Draw order does the masking: lid behind, buds in the middle, case body in
-/// front — so the buds start hidden inside the case and rise out of it.
+/// Pebble-shaped charging case, seen from the front: the lid tips back on its
+/// hinge and two stem buds rise out. Draw order does the masking — lid behind,
+/// buds in the middle, case body in front.
 private struct EarbudsCaseArt: View {
     @ObservedObject var model: ConnectCardModel
 
@@ -473,47 +473,38 @@ private struct EarbudsCaseArt: View {
         ZStack {
             Glow(on: model.budsOut)
 
-            // Hinged on its bottom edge, which sits on the case's top seam.
-            lid
-                .rotation3DEffect(.degrees(model.lidOpen ? 72 : 0), axis: (x: 1, y: 0, z: 0),
-                                  anchor: .bottom, perspective: 0.5)
+            // The hinge is its bottom edge, on the case's top edge (y = 3).
+            HingedLid(openness: model.lidOpen ? 1 : 0)
                 .animation(.spring(response: 0.5, dampingFraction: 0.68), value: model.lidOpen)
-                .offset(y: -10)
+                .offset(y: 3 - HingedLid.size.height / 2)
 
-            bud(mirrored: false, x: -17, tilt: -13, delay: 0)
-            bud(mirrored: true, x: 17, tilt: 13, delay: 0.07)
+            bud(mirrored: false, x: -17, tilt: -8, delay: 0)
+            bud(mirrored: true, x: 17, tilt: 8, delay: 0.07)
 
             caseBody.offset(y: 30)
         }
         .frame(width: 124, height: 124)
     }
 
-    private var lid: some View {
-        let shape = UnevenRoundedRectangle(topLeadingRadius: 30, bottomLeadingRadius: 3,
-                                           bottomTrailingRadius: 3, topTrailingRadius: 30,
-                                           style: .continuous)
-        return shape.fill(porcelain)
-            // The inside of the lid is darker; it shows once flipped back.
-            .overlay(shape.fill(Color(white: 0.35)).opacity(model.lidOpen ? 0.55 : 0))
-            .frame(width: 96, height: 26)
-            .animation(.easeOut(duration: 0.3), value: model.lidOpen)
-    }
-
     private var caseBody: some View {
-        let shape = UnevenRoundedRectangle(topLeadingRadius: 3, bottomLeadingRadius: 30,
-                                           bottomTrailingRadius: 30, topTrailingRadius: 3,
+        let shape = UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: 30,
+                                           bottomTrailingRadius: 30, topTrailingRadius: 0,
                                            style: .continuous)
         return ZStack(alignment: .top) {
             shape.fill(porcelain)
-            // Hinge seam + a tiny status LED, like the real thing.
-            Rectangle().fill(Color(white: 0.6)).frame(height: 1)
+            // The seam while closed, the lit front rim once open.
+            Rectangle()
+                .fill(Color(white: model.lidOpen ? 1 : 0.6))
+                .frame(height: 1)
+                .animation(.easeOut(duration: 0.3), value: model.lidOpen)
+            // A tiny status LED, like the real thing.
             Circle()
                 .fill(model.budsOut ? Color.green : Color(white: 0.7))
                 .frame(width: 4, height: 4)
                 .padding(.top, 16)
                 .animation(.easeOut(duration: 0.3), value: model.budsOut)
         }
-        .frame(width: 96, height: 54)
+        .frame(width: HingedLid.size.width, height: 54)
         .shadow(color: .black.opacity(0.35), radius: 6, x: 0, y: 4)
     }
 
@@ -521,7 +512,8 @@ private struct EarbudsCaseArt: View {
         StemBud()
             .scaleEffect(x: mirrored ? -1 : 1, y: 1)
             .rotationEffect(.degrees(model.budsOut ? tilt : 0))
-            .offset(x: x, y: model.budsOut ? -28 : 30)
+            // Even at their highest the stems end inside the case.
+            .offset(x: x, y: model.budsOut ? -13 : 30)
             .opacity(model.budsOut ? 1 : 0)
             .animation(.spring(response: 0.55, dampingFraction: 0.62).delay(delay), value: model.budsOut)
             .offset(y: model.floating ? -3 : 0)
@@ -529,6 +521,59 @@ private struct EarbudsCaseArt: View {
                        ? .easeInOut(duration: 1.6).repeatForever(autoreverses: true).delay(delay * 3)
                        : .default,
                        value: model.floating)
+    }
+}
+
+/// The case's lid, hinged at the back. Rather than rotating in 3D, it projects
+/// the opening angle onto the front view: as the lid tips back, its outside
+/// shrinks away and its inside comes into view, joined to the case throughout.
+private struct HingedLid: View, Animatable {
+    /// 0 is closed, 1 open.
+    var openness: Double
+
+    var animatableData: Double {
+        get { openness }
+        set { openness = newValue }
+    }
+
+    private static let closedHeight: CGFloat = 26
+    private static let openHeight: CGFloat = 38
+    static let size = CGSize(width: 96, height: closedHeight + openHeight)
+
+    var body: some View {
+        let angle = openness * 100 * .pi / 180
+        let inside = CGFloat(max(0, sin(angle)))
+        let outside = CGFloat(max(0, cos(angle)))
+
+        ZStack(alignment: .bottom) {
+            outline(radius: 30)
+                .fill(porcelain)
+                .frame(height: inside * Self.openHeight + outside * Self.closedHeight)
+
+            ZStack {
+                outline(radius: 27).fill(porcelain)
+                outline(radius: 23)
+                    .fill(LinearGradient(colors: [Color(white: 0.56), Color(white: 0.3)],
+                                         startPoint: .top, endPoint: .bottom))
+                    .padding([.top, .horizontal], 4)
+            }
+            .frame(height: Self.openHeight)
+            .scaleEffect(x: 1, y: max(inside, 0.001), anchor: .bottom)
+
+            // The case's opening, seen from slightly above. Its front half is
+            // hidden by the case body.
+            Ellipse()
+                .fill(Color(white: 0.17))
+                .frame(width: Self.size.width - 4, height: 10 * inside)
+                .offset(y: 5 * inside)
+        }
+        .frame(width: Self.size.width, height: Self.size.height, alignment: .bottom)
+    }
+
+    private func outline(radius: CGFloat) -> UnevenRoundedRectangle {
+        UnevenRoundedRectangle(topLeadingRadius: radius, bottomLeadingRadius: 0,
+                               bottomTrailingRadius: 0, topTrailingRadius: radius,
+                               style: .continuous)
     }
 }
 

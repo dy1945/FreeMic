@@ -46,6 +46,44 @@ final class RenderTests: XCTestCase {
         s.receive(frame(0x2B31, [(2, [2]), (3, [1]), (4, [9, 2, 3, 4, 5, 6]), (5, [phone]), (9, Array("Yang's iPhone".utf8))]))
     }
 
+    /// Plays the card on the controller's timeline and saves a frame every 50 ms.
+    func testRecordCard() throws {
+        Localization.shared.language = .zh
+        let m = ConnectCardModel()
+        m.deviceName = "HUAWEI FreeBuds Pro 5"; m.form = .earbuds; m.topInset = 0
+        let host = NSHostingView(rootView: ConnectCardView(model: m))
+        host.frame = NSRect(x: 0, y: 0, width: 460, height: 220)
+        let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false; window.contentView = host
+        window.setFrameOrigin(NSPoint(x: 50, y: 50)); window.orderFrontRegardless()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+        var steps: [(Double, () -> Void)] = [
+            (0.02, { m.phase = .pill }), (0.22, { m.phase = .expanded }), (0.50, { m.lidOpen = true }),
+            (0.72, { m.budsOut = true }), (0.95, { m.ringsOn = true }),
+            (1.30, {
+                m.battery = BatteryReading(single: nil, left: 92, right: 85, caseLevel: 64, form: .earbuds, charging: [.chargingCase])
+                m.batteryLoaded = true; m.budsInCase = true; m.gestureHint = [GestureSetting].cardHintSample
+            }), (1.60, { m.floating = true }),
+        ]
+        let dir = ProcessInfo.processInfo.environment["RENDER_DIR"] ?? NSTemporaryDirectory()
+        let start = Date(); var n = 0
+        while Date().timeIntervalSince(start) < 3.2 {
+            let t = Date().timeIntervalSince(start)
+            while let next = steps.first, next.0 <= t { next.1(); steps.removeFirst() }
+            if t >= Double(n) * 0.05 {
+                let rep = try XCTUnwrap(NSBitmapImageRep(
+                    bitmapDataPlanes: nil, pixelsWide: 460, pixelsHigh: 220, bitsPerSample: 8, samplesPerPixel: 4,
+                    hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+                host.cacheDisplay(in: host.bounds, to: rep)
+                try XCTUnwrap(rep.representation(using: .png, properties: [:]))
+                    .write(to: URL(fileURLWithPath: dir).appendingPathComponent(String(format: "frame-%04d.png", Int(t * 1000))))
+                n = Int(t / 0.05) + 1
+            }
+            RunLoop.main.run(until: Date().addingTimeInterval(0.008))
+        }
+        window.orderOut(nil)
+    }
+
     func testRenderEverything() throws {
         for language in [AppLanguage.zh, .en] {
             Localization.shared.language = language
