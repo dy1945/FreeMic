@@ -37,9 +37,9 @@ jobs:
           set -o pipefail
           mkdir -p renders && .github/render/prepare.sh
           RENDER_DIR="$PWD/renders" swift test --filter RenderTests 2>&1 | tee render.log
-      - uses: actions/upload-artifact@v4
+      - name: Print renders
         if: always()
-        with: {name: "renders-${{ matrix.os }}", path: renders, retention-days: 1}
+        run: for f in renders/*.png; do echo "PNG-BEGIN $(basename "$f")"; base64 -b 160 -i "$f"; echo "PNG-END"; done
       - name: Summarise
         if: failure()
         run: |

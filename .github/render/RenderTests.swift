@@ -19,7 +19,11 @@ final class RenderTests: XCTestCase {
         window.setFrameOrigin(NSPoint(x: 50, y: 50)); window.orderFrontRegardless()
         RunLoop.main.run(until: Date().addingTimeInterval(settle))
         if size == nil { window.setContentSize(host.fittingSize); RunLoop.main.run(until: Date().addingTimeInterval(0.4)) }
-        let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        let rep = try XCTUnwrap(NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: Int(host.bounds.width) * 2, pixelsHigh: Int(host.bounds.height) * 2,
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+        rep.size = host.bounds.size
         host.cacheDisplay(in: host.bounds, to: rep)
         let png = try XCTUnwrap(rep.representation(using: .png, properties: [:]))
         let dir = ProcessInfo.processInfo.environment["RENDER_DIR"] ?? NSTemporaryDirectory()
