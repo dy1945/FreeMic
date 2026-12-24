@@ -110,7 +110,7 @@ uv run tools/device_art.py   # 从华为官网下载并拆层，存到 Resources
 ./build.sh
 ```
 
-图片版权归华为，仅供自己使用，所以不进仓库（已加入 `.gitignore`）；**带图编译出的 App 请不要公开发布**。没有图片时，卡片使用手绘造型。
+图片版权归华为，仅供自己使用，所以不进仓库（已加入 `.gitignore`）；`build.sh` 只把图放进本机的 `FreeMic.app`，发布用的 zip 不含图。**带图的 App 请不要公开发布**。没有图片时，卡片使用手绘造型。
 
 ### 直连 FreeBuds 的限制
 
@@ -119,8 +119,9 @@ uv run tools/device_art.py   # 从华为官网下载并拆层，存到 Resources
 - 播放 / 暂停、切歌这类手势走的是系统媒体键，耳机不会通过数据通道上报，所以没有对应的反馈；音量手势由音量提示负责。
 - 遇到问题可在设置 → 耳机与手势里复制诊断信息，内容是耳机发来的原始数据，不含已配对设备的名称和地址。
 
-## 致谢
-- [OpenFreebuds](https://github.com/melianmiko/OpenFreebuds) - 华为耳机协议的逆向资料（FreeMic 为独立实现，未使用其代码）
+## 致谢与参考来源
+- **[OpenFreebuds](https://github.com/melianmiko/OpenFreebuds)**（作者 [melianmiko](https://github.com/melianmiko) 及贡献者，GPL-3.0）—— 特别感谢！「直连 FreeBuds」能做出来，全靠这个项目对华为耳机蓝牙协议的逆向研究。FreeMic 参考了它的协议资料：数据帧格式与校验方式，电量、降噪、手势、双连接的命令编号和字段含义，以及各型号支持的功能。FreeMic 用 Swift 独立实现，没有复制它的代码。想在电脑上完整控制华为耳机，推荐直接用它
+- [华为官网](https://consumer.huawei.com/cn/headphones/) —— [FreeBuds Pro 5](https://consumer.huawei.com/cn/headphones/freebuds-pro-5/)、[FreeClip 2](https://consumer.huawei.com/cn/headphones/freeclip2/) 的产品图与配色名称。图片版权归华为，本仓库和发布包均不包含。FreeMic 与华为无关联
 - [LINUX DO](https://linux.do/) - 新的理想型社区
 
 ## 许可协议

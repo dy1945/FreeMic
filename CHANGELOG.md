@@ -5,6 +5,8 @@
 设置里新增「直连 FreeBuds」（`UserDefaults` 键 `freeBudsDirectLink`，默认关）。打开后走耳机自己的蓝牙数据通道读取信息，**只读**，不修改耳机设置；首次打开会请求蓝牙权限。
 New setting “FreeBuds direct link” (`UserDefaults` key `freeBudsDirectLink`, off by default). It reads from the headset over its own Bluetooth data channel. **Read-only**; asks for Bluetooth permission when first switched on.
 
+- 🙏 **致谢**：协议资料参考自开源项目 [OpenFreebuds](https://github.com/melianmiko/OpenFreebuds)（GPL-3.0），感谢作者与贡献者。FreeMic 为独立实现，未使用其代码。
+  **Thanks** to the open-source project [OpenFreebuds](https://github.com/melianmiko/OpenFreebuds) (GPL-3.0) and its contributors for the protocol reference. FreeMic is an independent implementation and uses none of its code.
 - 🔋 **精确电量**：左耳 / 右耳 / 充电盒分别显示，充电中带闪电标记；面板新增电量条，连接卡片显示三个圆环。
   **Exact battery** for left / right / case, with a bolt while charging: a strip in the panel and three rings on the connect card.
 - 📦 **开盖提示**：连上时两只耳机还在盒里，卡片显示「已开盖 · 取出即可使用」。30 秒内再次开盖也会弹出。
@@ -38,8 +40,8 @@ New setting “FreeBuds direct link” (`UserDefaults` key `freeBudsDirectLink`,
   A switch for the volume HUD (`UserDefaults` key `volumeHUDEnabled`, default on).
 - ⚡️ 插拔设备时只刷新一次；电量读取 30 秒内不重复，不再同时启动多个 `system_profiler`。
   Plugging a device refreshes once, and battery reads are throttled to 30 s, so several `system_profiler` runs no longer start at once.
-- 🌐 「未知设备」随界面语言切换；`build.sh` 额外输出 `FreeMic-<版本>.zip` 及 sha256，供 GitHub Release / Homebrew 使用。
-  "Unknown device" is localized; `build.sh` also emits `FreeMic-<version>.zip` and its sha256 for GitHub Releases / Homebrew.
+- 🌐 「未知设备」随界面语言切换；`build.sh` 额外输出 `FreeMic-v<版本>.zip` 及 sha256，供 GitHub Release / Homebrew 使用。
+  "Unknown device" is localized; `build.sh` also emits `FreeMic-v<version>.zip` and its sha256 for GitHub Releases / Homebrew.
 
 ---
 

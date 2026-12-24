@@ -5,6 +5,9 @@
 /// Integers are big-endian; `length` counts everything between itself and the
 /// CRC. A field is tag (1) + length (1) + value. Huawei doesn't document any of
 /// this — it's reverse-engineered, so parsing rejects whatever doesn't add up.
+///
+/// Protocol reference: https://github.com/melianmiko/OpenFreebuds (with thanks;
+/// this is an independent implementation, none of its code is used).
 struct Frame: Equatable {
     struct Field: Equatable {
         let tag: UInt8

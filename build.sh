@@ -21,8 +21,6 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 lipo -create "$ARM_BIN" "$X86_BIN" -output "$APP/Contents/MacOS/FreeMic"
 cp Info.plist "$APP/Contents/Info.plist"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
-# Official product photos, if tools/device_art.py has fetched them.
-if [ -d Resources/DeviceArt ]; then cp -R Resources/DeviceArt "$APP/Contents/Resources/"; fi
 
 echo "▶︎ Ad-hoc codesigning…"
 codesign --force --sign - "$APP" >/dev/null 2>&1 || true
@@ -45,9 +43,17 @@ codesign --force --sign - "$APP" >/dev/null 2>&1 || true
 # Release zip for GitHub Releases / the Homebrew cask (`ditto` keeps the
 # bundle's symlinks, extended attributes and code signature intact).
 VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Info.plist)"
-ZIP="FreeMic-${VERSION}.zip"
+ZIP="FreeMic-v${VERSION}.zip"
 rm -f "$ZIP"
 ditto -c -k --keepParent "$APP" "$ZIP"
+
+# Official product photos, if tools/device_art.py has fetched them. They're
+# Huawei's, so they go into the local app only, after the zip has been made.
+if [ -d Resources/DeviceArt ]; then
+  cp -R Resources/DeviceArt "$APP/Contents/Resources/"
+  codesign --force --sign - "$APP" >/dev/null 2>&1 || true
+  echo "▶︎ Added the product photos to ${APP} (not to the zip)"
+fi
 
 echo "✅ Done: ${APP}  ($(lipo -archs "$APP/Contents/MacOS/FreeMic"))"
 echo "   发布包: ${ZIP}  sha256 $(shasum -a 256 "$ZIP" | cut -d' ' -f1)"

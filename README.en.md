@@ -108,7 +108,7 @@ uv run tools/device_art.py   # downloads from Huawei's site and cuts the layers 
 ./build.sh
 ```
 
-The photos are Huawei's, for your own use only, so they're git-ignored; **don't publish an app built with them**. Without them the card uses its own drawings.
+The photos are Huawei's, for your own use only, so they're git-ignored; `build.sh` puts them in your local `FreeMic.app` only, not in the release zip. **Don't publish an app that contains them**. Without them the card uses its own drawings.
 
 ### Limits of the FreeBuds direct link
 
@@ -117,7 +117,10 @@ The photos are Huawei's, for your own use only, so they're git-ignored; **don't 
 - Play / pause and track gestures reach the Mac as media keys, not over the data channel, so there's no feedback for them. Volume gestures are covered by the volume HUD.
 - If something's off, copy the diagnostics from Settings → Headset & Gestures. They contain the raw data the headset sent, without the names or addresses of paired devices.
 
-Protocol knowledge comes from [OpenFreebuds](https://github.com/melianmiko/OpenFreebuds); FreeMic is an independent implementation and uses none of its code.
+## Thanks and sources
+
+- **[OpenFreebuds](https://github.com/melianmiko/OpenFreebuds)** (by [melianmiko](https://github.com/melianmiko) and contributors, GPL-3.0) — a big thank you! The FreeBuds direct link exists because of this project's work reverse-engineering Huawei's Bluetooth protocol. FreeMic relied on it as a reference for the packet format and checksum, the command numbers and field meanings for battery, noise control, gestures and dual connection, and what each model supports. FreeMic is an independent Swift implementation and copies none of its code. For full control of a Huawei headset from a computer, use OpenFreebuds
+- [Huawei's website](https://consumer.huawei.com/en/headphones/) — product photos and colour names of [FreeBuds Pro 5](https://consumer.huawei.com/en/headphones/freebuds-pro-5/) and [FreeClip 2](https://consumer.huawei.com/en/headphones/freeclip2/). The photos belong to Huawei and are in neither this repository nor the release. FreeMic isn't affiliated with Huawei
 
 ## License
 
