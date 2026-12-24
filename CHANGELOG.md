@@ -1,5 +1,63 @@
 # 更新日志 · Changelog
 
+## v0.0.9 — 🔗 直连 FreeBuds（原型）/ FreeBuds direct link (prototype)
+
+设置里新增「直连 FreeBuds」（`UserDefaults` 键 `freeBudsDirectLink`，默认关）。打开后走耳机自己的蓝牙数据通道读取信息，**只读**，不修改耳机设置；首次打开会请求蓝牙权限。
+New setting “FreeBuds direct link” (`UserDefaults` key `freeBudsDirectLink`, off by default). It reads from the headset over its own Bluetooth data channel. **Read-only**; asks for Bluetooth permission when first switched on.
+
+- 🙏 **致谢**：协议资料参考自开源项目 [OpenFreebuds](https://github.com/melianmiko/OpenFreebuds)（GPL-3.0），感谢作者与贡献者。FreeMic 为独立实现，未使用其代码。
+  **Thanks** to the open-source project [OpenFreebuds](https://github.com/melianmiko/OpenFreebuds) (GPL-3.0) and its contributors for the protocol reference. FreeMic is an independent implementation and uses none of its code.
+- 🔋 **精确电量**：左耳 / 右耳 / 充电盒分别显示，充电中带闪电标记；面板新增电量条，连接卡片显示三个圆环。
+  **Exact battery** for left / right / case, with a bolt while charging: a strip in the panel and three rings on the connect card.
+- 📦 **开盖提示**：连上时两只耳机还在盒里，卡片显示「已开盖 · 取出即可使用」。30 秒内再次开盖也会弹出。
+  **Lid-open prompt**: if both buds are still in the case when they connect, the card says “Case open · ready to use”. Lifting the lid again within 30 s shows it again.
+- 🎬 **开盖动画重做**：盒盖沿后侧铰链向后翻开、露出内侧，始终与底座相连，耳机从盒中升起。
+  **Lid animation redrawn**: the lid tips back on its rear hinge and shows its inside, attached to the case throughout, as the buds rise out.
+- 🎄 **卡片皮肤**：连接卡片可以换肤，先提供「原装」和「圣诞」（雪顶盒盖、毛衣图案、盒内彩灯、戴圣诞帽的耳机、飘雪）。在设置 → 开盖卡片里点选，点了就播放一次（`UserDefaults` 键 `connectCardSkin`）。
+  **Card skins**: the connect card can change its look — Original and Christmas (snowy lid, knitted pattern, fairy lights, buds in Santa hats, falling snow) to start with. Pick one in Settings → Connect Card and it plays right away (`UserDefaults` key `connectCardSkin`).
+- 📷 **官方原图**：「原装」皮肤认得 FreeBuds Pro 5 和 FreeClip 2，直接用华为官网的产品图做开盖动画，并可在设置里选配色（`UserDefaults` 键 `headsetColours`）。产品图来源于网络公开资料（华为官网），版权归华为所有。从源码编译时先运行 `uv run tools/device_art.py` 下载；没有图片时用手绘款。
+  **Official photos**: the Original skin recognises FreeBuds Pro 5 and FreeClip 2 and opens the case in Huawei's own product photo, in the colour picked in Settings (`UserDefaults` key `headsetColours`). The photos come from publicly available material (Huawei's website) and are © Huawei. When building from source, fetch them with `uv run tools/device_art.py`; without them the app uses its drawings.
+- 📎 **适配 FreeClip 2**：其他皮肤下画成耳夹造型，不再是耳机柄。
+  **FreeClip 2**: drawn as clip-on buds in the other skins, instead of stems.
+- ⚙️ **独立设置窗口**：面板只留常看的状态和「禁用蓝牙麦克风」，其余开关、手势说明、语言和关于都移到「设置…」。
+  **Settings window**: the panel keeps the live status and “Disable Bluetooth Mic”; every other switch, the gesture list, language and About moved to “Settings…”.
+- 👆 **手势提示**：读取耳机当前的手势设置，在连接卡片底部显示一行，完整列表在设置窗口里。
+  **Gesture hints**: the gestures as currently set on the headset — one line on the connect card, the full list in the settings window.
+- 💬 **降噪反馈**：在耳机上切换降噪 / 透传 / 关闭时，屏幕顶部弹出胶囊确认。
+  **Noise-control feedback**: a pill confirms switching between noise cancellation, awareness and off on the buds.
+- 📱 **双连接**：面板显示耳机同时连着的另一台设备。耳机掉到通话音质、而它报告是另一台设备在使用时，不再报琥珀色警告。
+  **Dual connection**: the panel shows the other device the headset is connected to. When the headset drops to call quality and reports that its other device is using it, the amber warning stays off.
+
+### 修复 / Fixes
+
+- 📞 **手机通话不再误报**：耳机同时连着 Mac 和手机、手机在通话时，只要本机既没用耳机麦也没往耳机放声，就显示「其他设备通话中 · 本机未受影响」，不变琥珀色、不发通知。不需要打开「直连 FreeBuds」。
+  **No false alarm during phone calls**: with a headset on both the Mac and a phone, a phone call no longer turns the Mac amber or posts a notification as long as nothing on the Mac uses the headset's mic or plays to it. Works without the FreeBuds direct link.
+- ⌨️ **键盘灯快捷键可以关闭**：设置里新增开关（`UserDefaults` 键 `keyboardLightHotkeys`，默认开）。关掉后，文本框和终端里的 `⌃K`「删除到行尾」恢复可用。
+  **The keyboard-light hotkeys can be turned off** in Settings (`UserDefaults` key `keyboardLightHotkeys`, default on), which gives `⌃K` "delete to end of line" back to text fields and terminals.
+- 🔋 **电量不再可能显示成键盘 / 鼠标的**：按设备名匹配，兜底时只接受音频类设备。
+  **The battery badge can't show a keyboard's or mouse's level any more**: readings are matched by device name, and the fallback only accepts audio devices.
+- 🏝️ 设置里新增音量提示的开关（`UserDefaults` 键 `volumeHUDEnabled`，默认开）。
+  A switch for the volume HUD (`UserDefaults` key `volumeHUDEnabled`, default on).
+- ⚡️ 插拔设备时只刷新一次；电量读取 30 秒内不重复，不再同时启动多个 `system_profiler`。
+  Plugging a device refreshes once, and battery reads are throttled to 30 s, so several `system_profiler` runs no longer start at once.
+- 🌐 「未知设备」随界面语言切换；`build.sh` 额外输出 `FreeMic-v<版本>.zip` 及 sha256，供 GitHub Release / Homebrew 使用。
+  "Unknown device" is localized; `build.sh` also emits `FreeMic-v<version>.zip` and its sha256 for GitHub Releases / Homebrew.
+
+---
+
+## v0.0.8 — 🎉 连接动效卡片 / Connect card
+
+- 致敬 FreeBuds 开盖弹窗：蓝牙耳机连上 Mac 的瞬间，刘海里「长」出一张黑色卡片——胶囊先从刘海尺寸展开成卡片，充电盒翻盖，两只耳机错峰弹出并缓慢悬浮，左耳 / 右耳 / 充电盒电量圆环依次转满、百分比数字同步跳动。悬停暂停倒计时，单击立刻收起，约 6 秒后自动缩回刘海；无刘海机型从屏幕顶边垂下。
+  A nod to the FreeBuds lid-open pop-up: as soon as a Bluetooth headphone connects, a black card grows out of the notch — the pill expands into a card, the case lid flips open, the buds pop out one after the other and hover, and the Left / Right / Case battery rings sweep up with counting percentages. Hover pauses the countdown, a click dismisses it, and it shrinks back into the notch after ~6s (it hangs from the top edge on Macs without a notch).
+- 电量往往要 1–2 秒才读到（第三方耳机走 `system_profiler`），卡片先显示「正在读取电量…」，读到后圆环再动画填充；只报总电量的耳机显示单个圆环，头戴式耳机换成耳机图标入场。
+  Battery often takes a second or two to read (third-party headsets go through `system_profiler`), so the card shows “Reading battery…” and animates the rings in once it arrives. Single-level devices get one ring; over-ear headphones get a headphones glyph.
+- 只在真实的连接切换时弹出（启动时已连接不弹），同一耳机 30 秒内不重复弹；调音量时让位给音量胶囊。尊重「减弱动态效果」辅助功能设置（关闭悬浮动画）。
+  Plays only on a real connect transition (not for the state at launch), at most once per device per 30s, and yields to the volume HUD. Honors “Reduce motion” (no idle hover).
+- 点击面板左上角的耳机图标可随时重播；新增设置项「连接耳机时弹出动画卡片」（`UserDefaults` 键 `connectCardOnConnect`，默认开）；`FreeMic --demo-card` 启动即预览。
+  Click the headphone icon at the panel's top-left to replay it; new setting “Show card when headphones connect” (`UserDefaults` key `connectCardOnConnect`, default on); `FreeMic --demo-card` previews it on launch.
+
+---
+
 ## v0.0.7 — A2DP / HFP 状态感知与占用归因 / A2DP / HFP awareness & offender attribution
 
 - 🚦 **实时 profile 显示**：面板头部与菜单栏图标直接告诉你耳机此刻是 **A2DP 高音质**（绿色）还是 **HFP 通话模式**（琥珀色，音质降级）。判定用双重信号：蓝牙输出的 CoreAudio 采样率（< 32kHz 即通话模式）+ 蓝牙麦的 IO 占用状态，任一成立即判 HFP，避免单一信号滞后。

@@ -11,8 +11,19 @@ import Carbon.HIToolbox
 
 /// Owns the global hotkey and wires it to the backlight toggle + HUD.
 /// A single shared instance, started once at launch.
-final class KeyboardLightEgg {
+final class KeyboardLightEgg: ObservableObject {
     static let shared = KeyboardLightEgg()
+
+    /// Setting: whether the global hotkeys are armed. Persisted; defaults ON.
+    /// Turning it off unregisters the hotkeys so the key combos go back to the
+    /// focused app.
+    @Published var enabled: Bool {
+        didSet {
+            UserDefaults.standard.set(enabled, forKey: Self.enabledKey)
+            if enabled { start() } else { stop() }
+        }
+    }
+    private static let enabledKey = "keyboardLightHotkeys"
 
     private let backlight = KeyboardBacklight()
     private lazy var hud = KeyboardLightHUDController()
@@ -27,18 +38,22 @@ final class KeyboardLightEgg {
     /// One brightness step for the brighten / dim hotkeys (20%).
     private let step: Float = 0.2
 
-    private init() {}
+    private init() {
+        enabled = UserDefaults.standard.object(forKey: Self.enabledKey) as? Bool ?? true
+    }
 
-    /// Registers the system-wide hotkeys. Idempotent. Carbon hot keys work
-    /// app-wide without Accessibility / Input-Monitoring permission, which keeps
-    /// this a zero-friction easter egg.
+    /// Registers the system-wide hotkeys if the setting is on. Idempotent.
+    /// Carbon hot keys work app-wide without Accessibility / Input-Monitoring
+    /// permission, which keeps this a zero-friction easter egg.
     ///   ⌃K   toggle on/off
     ///   ⌃⌥=  brighten one step  (the "+" key)
     ///   ⌃⌥-  dim one step
-    /// (Brightness uses the = / - keys rather than arrows so it doesn't collide
-    ///  with Magnet, which owns the ⌃⌥ + arrow keys.)
+    /// (⌃K is also "delete to end of line" in text fields and the terminal, which
+    ///  lose it while the hotkeys are on. Brightness uses the = / - keys rather
+    ///  than arrows so it doesn't collide with Magnet, which owns the ⌃⌥ + arrow
+    ///  keys.)
     func start() {
-        guard handler == nil else { return }
+        guard enabled, handler == nil else { return }
 
         var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard),
                                  eventKind: UInt32(kEventHotKeyPressed))
@@ -61,6 +76,16 @@ final class KeyboardLightEgg {
         register(keyCode: UInt32(kVK_ANSI_K),     modifiers: ctrl,    id: Self.hkToggle)
         register(keyCode: UInt32(kVK_ANSI_Equal), modifiers: ctrlOpt, id: Self.hkBrighten)
         register(keyCode: UInt32(kVK_ANSI_Minus), modifiers: ctrlOpt, id: Self.hkDim)
+    }
+
+    /// Unregisters the hotkeys and removes the event handler. Idempotent.
+    func stop() {
+        hotKeys.forEach { UnregisterEventHotKey($0) }
+        hotKeys.removeAll()
+        if let handler {
+            RemoveEventHandler(handler)
+            self.handler = nil
+        }
     }
 
     private func register(keyCode: UInt32, modifiers: UInt32, id: UInt32) {

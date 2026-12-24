@@ -1,17 +1,28 @@
 import SwiftUI
 import AppKit
+import FreeBudsKit
 
 /// The clean, fresh-styled panel shown when clicking the menu bar icon.
 struct PopoverView: View {
     @ObservedObject var audio: AudioManager
+    @ObservedObject var headset: HeadsetLink
     @ObservedObject private var loc = Localization.shared
 
     /// Soft mint accent — the "fresh" look.
     private let accent = Color(red: 0.18, green: 0.78, blue: 0.66)
 
+    init(audio: AudioManager) {
+        self.audio = audio
+        headset = audio.headset
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
+
+            if !batteryParts.isEmpty {
+                batteryStrip.padding(.top, 12)
+            }
 
             if audio.headphoneProfile == .hfp {
                 hfpBanner
@@ -27,6 +38,10 @@ struct PopoverView: View {
                 .foregroundStyle(.tertiary)
                 .padding(.top, 8)
                 .transition(.opacity)
+            }
+
+            if headset.status == .ready {
+                headsetDetails.padding(.top, 12)
             }
 
             Divider().padding(.vertical, 12)
@@ -48,7 +63,7 @@ struct PopoverView: View {
 
             Divider().padding(.vertical, 12)
 
-            settingsSection
+            quickSetting
 
             Divider().padding(.vertical, 12)
 
@@ -112,25 +127,39 @@ struct PopoverView: View {
             "No Bluetooth mic use detected; app playback or system audio routing may have triggered it")
     }
 
-    // MARK: - Settings
+    // MARK: - Huawei headset details (direct link)
 
-    private var settingsSection: some View {
+    private var headsetDetails: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            if let noise = headset.state.noiseControl {
+                detailRow(loc.t("噪声控制", "Noise control"),
+                          [noise.title, noise.detailTitle].compactMap { $0 }.joined(separator: " · "))
+            }
+            ForEach(headset.otherHosts, id: \.address) { host in
+                detailRow(loc.t("双连接", "Also connected"),
+                          host.title + " · " + (host.isInUse ? loc.t("正在使用", "in use") : loc.t("已连接", "idle")))
+            }
+        }
+    }
+
+    private func detailRow(_ title: String, _ value: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(title).foregroundStyle(.secondary)
+            Spacer(minLength: 8)
+            Text(value)
+                .foregroundStyle(.primary)
+                .multilineTextAlignment(.trailing)
+        }
+        .font(.system(size: 11))
+    }
+
+    // MARK: - Quick setting
+
+    /// The one switch worth having at hand; the rest are in the settings window.
+    private var quickSetting: some View {
         VStack(alignment: .leading, spacing: 10) {
-            sectionTitle(loc.t("设置", "Settings"))
-
             settingRow(loc.t("禁用蓝牙麦克风", "Disable Bluetooth Mic"),
                        isOn: $audio.lockBuiltInMic)
-
-            // Lock subsumes auto-revert: when it's on, show this switch forced
-            // on and disabled, so the linkage reads visually — no extra text.
-            settingRow(loc.t("会议结束后切回内置麦", "Revert to built-in after calls"),
-                       isOn: audio.lockBuiltInMic ? .constant(true) : $audio.autoRevertEnabled,
-                       disabled: audio.lockBuiltInMic)
-
-            settingRow(loc.t("音质降级（HFP）时通知我", "Notify when audio degrades (HFP)"),
-                       isOn: $audio.hfpNotifyEnabled)
-
-            languageRow
 
             if audio.autoRevertNotice {
                 HStack(spacing: 5) {
@@ -144,44 +173,20 @@ struct PopoverView: View {
                 .transition(.opacity)
             }
         }
-        .animation(.easeInOut(duration: 0.2), value: audio.lockBuiltInMic)
         .animation(.easeInOut(duration: 0.2), value: audio.autoRevertNotice)
     }
 
-    /// A settings row with the label on the left and the switch right-aligned,
-    /// so every toggle lines up on the same edge.
-    private func settingRow(_ title: String, isOn: Binding<Bool>, disabled: Bool = false) -> some View {
+    private func settingRow(_ title: String, isOn: Binding<Bool>) -> some View {
         HStack(spacing: 8) {
             Text(title)
                 .font(.system(size: 12))
                 .foregroundStyle(.primary)
-                .opacity(disabled ? 0.4 : 1)
             Spacer(minLength: 8)
-            Toggle("", isOn: isOn)
+            Toggle(title, isOn: isOn)
                 .labelsHidden()
                 .toggleStyle(.switch)
                 .tint(accent)
                 .controlSize(.small)
-                .disabled(disabled)
-        }
-    }
-
-    private var languageRow: some View {
-        HStack(spacing: 8) {
-            Text(loc.t("语言", "Language"))
-                .font(.system(size: 12))
-                .foregroundStyle(.primary)
-            Spacer(minLength: 8)
-            Picker("", selection: $loc.language) {
-                Text(loc.t("跟随系统", "System")).tag(AppLanguage.system)
-                Text("中文").tag(AppLanguage.zh)
-                Text("English").tag(AppLanguage.en)
-            }
-            .labelsHidden()
-            .pickerStyle(.menu)
-            .controlSize(.small)
-            .tint(accent)
-            .fixedSize()
         }
     }
 
@@ -189,14 +194,19 @@ struct PopoverView: View {
 
     private var header: some View {
         HStack(spacing: 12) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(accent.opacity(0.15))
-                    .frame(width: 46, height: 46)
-                Image(systemName: audio.outputIsBluetooth ? "airpodspro" : "headphones")
-                    .font(.system(size: 21))
-                    .foregroundStyle(accent)
+            Button { audio.previewConnectCard() } label: {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(accent.opacity(0.15))
+                        .frame(width: 46, height: 46)
+                    Image(systemName: audio.outputIsBluetooth ? "airpodspro" : "headphones")
+                        .font(.system(size: 21))
+                        .foregroundStyle(accent)
+                }
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .help(loc.t("播放连接动画", "Play the connect animation"))
             VStack(alignment: .leading, spacing: 3) {
                 Text(audio.outputIsBluetooth ? audio.outputName : loc.t("未连接蓝牙耳机", "No Bluetooth headphones"))
                     .font(.system(size: 14, weight: .semibold))
@@ -225,22 +235,81 @@ struct PopoverView: View {
         switch audio.headphoneProfile {
         case .a2dp: return loc.t("A2DP · 高音质输出", "A2DP · High-quality output")
         case .hfp: return loc.t("HFP · 通话模式（音质降级）", "HFP · Call mode (degraded)")
+        case .busyElsewhere:
+            guard let host = headset.otherHostInUse else {
+                return loc.t("其他设备通话中 · 本机未受影响", "In a call on another device")
+            }
+            return String(format: loc.t("%@ 正在使用耳机", "In use by %@"), host.title)
         case .notBluetooth: return loc.t("已连接 · 正在输出", "Connected · Output")
         }
     }
 
     private var statusDotColor: Color {
         guard audio.outputIsBluetooth else { return Color.secondary.opacity(0.45) }
-        return audio.headphoneProfile == .hfp ? .orange : .green
+        switch audio.headphoneProfile {
+        case .hfp: return .orange
+        case .busyElsewhere: return Color.secondary.opacity(0.45)
+        case .a2dp, .notBluetooth: return .green
+        }
     }
 
-    // MARK: - Battery badge
+    // MARK: - Battery
+
+    private struct BatteryPart: Identifiable {
+        let id: BatteryReading.Part
+        let title: String
+        let level: Int
+        let isCharging: Bool
+    }
+
+    /// Left / right / case, for headsets that report them separately.
+    private var batteryParts: [BatteryPart] {
+        guard audio.outputIsBluetooth else { return [] }
+        let b = audio.battery
+        let parts: [(BatteryReading.Part, String, Int?)] = [
+            (.left, loc.t("左耳", "Left"), b.left),
+            (.right, loc.t("右耳", "Right"), b.right),
+            (.chargingCase, loc.t("充电盒", "Case"), b.caseLevel),
+        ]
+        return parts.compactMap { part, title, level in
+            level.map { BatteryPart(id: part, title: title, level: $0, isCharging: b.charging.contains(part)) }
+        }
+    }
+
+    private var batteryStrip: some View {
+        HStack(spacing: 6) {
+            ForEach(batteryParts) { part in
+                HStack(spacing: 4) {
+                    Text(part.title)
+                        .foregroundStyle(.secondary)
+                    if part.isCharging {
+                        Image(systemName: "bolt.fill")
+                            .font(.system(size: 8))
+                            .foregroundStyle(batteryColor(part.level))
+                    }
+                    Text("\(part.level)%")
+                        .fontWeight(.semibold)
+                        .monospacedDigit()
+                }
+                .font(.system(size: 11))
+                .lineLimit(1)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 6)
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(batteryColor(part.level).opacity(0.12))
+                )
+            }
+        }
+    }
 
     /// Compact battery indicator, shown only when a Bluetooth headphone is the
     /// output and it reports a level — so the header is unchanged otherwise.
+    /// `batteryStrip` replaces it when there's a level per part, which leaves the
+    /// header's width to the headphone's name.
     @ViewBuilder
     private var batteryBadge: some View {
-        if audio.outputIsBluetooth, let pct = audio.battery.primary {
+        if audio.outputIsBluetooth, batteryParts.isEmpty, let pct = audio.battery.primary {
             VStack(alignment: .trailing, spacing: 2) {
                 HStack(spacing: 4) {
                     Image(systemName: batterySymbol(pct))
@@ -261,18 +330,10 @@ struct PopoverView: View {
         }
     }
 
-    /// Caption that disambiguates what the number means:
-    ///  • per-bud / case detail when the device reports it (e.g. "左 90 · 右 85 · 仓 70"),
-    ///  • else the form factor itself ("耳机" / "头戴") so a lone value is never
-    ///    mistaken for the charging case.
+    /// The form factor ("耳机" / "头戴"), so the badge's lone value is never
+    /// mistaken for the charging case.
     private var batteryDetail: String? {
-        let b = audio.battery
-        var parts: [String] = []
-        if let l = b.left  { parts.append(loc.t("左", "L") + " \(l)") }
-        if let r = b.right { parts.append(loc.t("右", "R") + " \(r)") }
-        if let c = b.caseLevel { parts.append(loc.t("仓", "Case") + " \(c)") }
-        if !parts.isEmpty { return parts.joined(separator: " · ") }
-        switch b.form {
+        switch audio.battery.form {
         case .earbuds: return loc.t("耳机", "Earbuds")   // single value = the buds, not the case
         case .overEar: return loc.t("头戴", "Headphones")
         case .unknown: return nil
@@ -346,7 +407,10 @@ struct PopoverView: View {
 
     private var footer: some View {
         HStack {
-            Button { audio.refresh() } label: {
+            Button {
+                audio.refresh()
+                audio.refreshBattery(force: true)
+            } label: {
                 Label(loc.t("刷新", "Refresh"), systemImage: "arrow.clockwise")
                     .font(.system(size: 12))
             }
@@ -355,16 +419,12 @@ struct PopoverView: View {
 
             Spacer()
 
-            Button { showAbout() } label: {
-                HStack(spacing: 3) {
-                    Image(systemName: "info.circle")
-                    Text("FreeMic \(appVersion)")
-                }
-                .font(.system(size: 10))
-                .foregroundStyle(.tertiary)
+            Button { SettingsWindow.shared.show(audio: audio) } label: {
+                Label(loc.t("设置…", "Settings…"), systemImage: "gearshape")
+                    .font(.system(size: 12))
             }
             .buttonStyle(.plain)
-            .help(loc.t("关于", "About"))
+            .foregroundStyle(.secondary)
 
             Spacer()
 
@@ -373,29 +433,6 @@ struct PopoverView: View {
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
         }
-    }
-
-    /// App version from the bundle, e.g. "v0.0.3".
-    private var appVersion: String {
-        let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—"
-        return "v\(v)"
-    }
-
-    /// Opens the standard macOS About panel with the app icon, version, and a
-    /// short description (localized).
-    private func showAbout() {
-        NSApp.activate(ignoringOtherApps: true)
-        let body = loc.isEnglish
-            ? "Menu-bar microphone / Bluetooth switcher.\nKeeps your headset in high-quality A2DP audio by keeping the mic on the built-in input.\n\nhttps://github.com/dy1945/FreeMic"
-            : "菜单栏麦克风 / 蓝牙耳机切换工具。\n把麦克风留在内置输入，让耳机始终保持 A2DP 高音质。\n\nhttps://github.com/dy1945/FreeMic"
-        let credits = NSAttributedString(string: body, attributes: [
-            .font: NSFont.systemFont(ofSize: 11),
-            .foregroundColor: NSColor.secondaryLabelColor,
-        ])
-        NSApp.orderFrontStandardAboutPanel(options: [
-            .credits: credits,
-            .applicationName: "FreeMic",
-        ])
     }
 
     // MARK: - Helpers

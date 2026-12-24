@@ -55,13 +55,14 @@ private func coloredGlyph(_ tint: Color, locked: Bool) -> NSImage {
 
 /// State-aware menu-bar label.
 ///  • Bluetooth output in A2DP → green glyph; in HFP (degraded) → amber glyph.
-///  • Built-in output → default template glyph that adapts to light/dark.
+///  • Built-in output, or the headset busy with its other device → default
+///    template glyph that adapts to light/dark.
 ///  • Built-in mic locked → a small lock overlay, in either case.
 private struct MenuBarLabel: View {
     @ObservedObject var audio: AudioManager
 
     var body: some View {
-        if audio.outputIsBluetooth {
+        if audio.outputIsBluetooth && audio.headphoneProfile != .busyElsewhere {
             // Tints need color, so use pre-rendered non-template images.
             let hfp = audio.headphoneProfile == .hfp
             let img = hfp
@@ -101,6 +102,14 @@ struct FreeMicApp: App {
             runInputWatch()   // -> Never
         }
         _audio = StateObject(wrappedValue: manager)
+
+        // Preview the connect card without pairing anything.
+        if CommandLine.arguments.contains("--demo-card") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { manager.previewConnectCard() }
+        }
+
+        // Deferred so any Bluetooth permission prompt finds the app running.
+        DispatchQueue.main.async { manager.headset.activate() }
 
         // 🥚 Easter egg: arm the global ⌃K → keyboard-backlight toggle. Deferred
         // to the next runloop tick so the app's Carbon event target is ready.
