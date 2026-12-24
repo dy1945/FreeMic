@@ -45,7 +45,10 @@ final class HeadsetLink: NSObject, ObservableObject, CBCentralManagerDelegate {
     private var channel: HeadsetChannel?
     private var session: FreeBudsSession?
     private var macAddress: BluetoothAddress?
+    private var readySince: Date?
     private var failures = 0
+    /// Most models use channel 1, a few older ones 16.
+    private var fallbackID: BluetoothRFCOMMChannelID = 1
     private var pendingWork: DispatchWorkItem?
 
     private var log: [String] = []
@@ -125,17 +128,14 @@ final class HeadsetLink: NSObject, ObservableObject, CBCentralManagerDelegate {
         }
 
         status = .connecting
-        // Only ever join an existing connection. Opening a channel to a headset
-        // that isn't connected would page it, possibly away from the phone.
-        guard let device = findDevice(output), device.isConnected() else {
+        guard let device = connectedDevice(for: output) else {
             retry(because: "headset not found among connected devices")
             return
         }
         macAddress = (IOBluetoothHostController.default()?.addressAsString())
             .flatMap(BluetoothAddress.init(findingIn:))
 
-        // Most models use channel 1, a few older ones 16.
-        let channel = HeadsetChannel(device: device, fallbackID: failures % 2 == 0 ? 1 : 16)
+        let channel = HeadsetChannel(device: device, fallbackID: fallbackID, refreshesServices: failures > 0)
         let session = FreeBudsSession(
             model: output.model,
             send: { [weak channel] in channel?.send($0) },
@@ -157,7 +157,7 @@ final class HeadsetLink: NSObject, ObservableObject, CBCentralManagerDelegate {
             guard session.hasReplied, self.session === session, self.status != .ready else { return }
             self.pendingWork?.cancel()
             self.pendingWork = nil
-            self.failures = 0
+            self.readySince = Date()
             self.status = .ready
         }
         channel.onFailure = { [weak self] in self?.retry(because: $0) }
@@ -174,6 +174,10 @@ final class HeadsetLink: NSObject, ObservableObject, CBCentralManagerDelegate {
 
     private func retry(because reason: String) {
         note("not connected: \(reason)")
+        // Only a link that lasted counts as a success. One that drops right away
+        // may be losing the channel to Huawei's phone app, so back off then too.
+        if let readySince, Date().timeIntervalSince(readySince) > 60 { failures = 0 }
+        if readySince == nil { fallbackID = fallbackID == 1 ? 16 : 1 }
         closeChannel()
         status = .connecting
         failures += 1
@@ -192,6 +196,7 @@ final class HeadsetLink: NSObject, ObservableObject, CBCentralManagerDelegate {
         channel?.close()
         channel = nil
         session = nil
+        readySince = nil
         if state != FreeBudsState() { state = FreeBudsState() }
     }
 
@@ -207,11 +212,15 @@ final class HeadsetLink: NSObject, ObservableObject, CBCentralManagerDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
     }
 
-    private func findDevice(_ output: Output) -> IOBluetoothDevice? {
+    /// The headset behind an audio output, if it's connected. Never anything
+    /// else: opening a channel to a headset that isn't connected would page it,
+    /// possibly pulling it away from the phone.
+    private func connectedDevice(for output: Output) -> IOBluetoothDevice? {
         // CoreAudio's ID for a Bluetooth device contains its address. That isn't
         // documented, so fall back to the name.
         if let address = BluetoothAddress(findingIn: output.uid),
-           let device = IOBluetoothDevice(addressString: address.description) { return device }
+           let device = IOBluetoothDevice(addressString: address.description),
+           device.isConnected() { return device }
         let paired = IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice] ?? []
         return paired.first { $0.isConnected() && $0.name == output.name }
     }

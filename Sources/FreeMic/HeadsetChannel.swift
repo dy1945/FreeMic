@@ -13,15 +13,18 @@ final class HeadsetChannel: NSObject, IOBluetoothRFCOMMChannelDelegate {
     private let device: IOBluetoothDevice
     /// Channel to try when the headset's service list doesn't name one.
     private let fallbackID: BluetoothRFCOMMChannelID
+    /// Ask the headset for its service list even if macOS has one cached.
+    private let refreshesServices: Bool
     private var channel: IOBluetoothRFCOMMChannel?
     private(set) var id: BluetoothRFCOMMChannelID = 0
     private var isFinished = false
 
     private static let openTimeout: TimeInterval = 10
 
-    init(device: IOBluetoothDevice, fallbackID: BluetoothRFCOMMChannelID) {
+    init(device: IOBluetoothDevice, fallbackID: BluetoothRFCOMMChannelID, refreshesServices: Bool) {
         self.device = device
         self.fallbackID = fallbackID
+        self.refreshesServices = refreshesServices
     }
 
     func open() {
@@ -29,11 +32,11 @@ final class HeadsetChannel: NSObject, IOBluetoothRFCOMMChannelDelegate {
             guard let self, self.channel?.isOpen() != true else { return }
             self.fail("timed out")
         }
-        // macOS usually has the service list from pairing; ask the headset only if not.
-        if let id = Self.serialPortChannel(of: device) {
+        // macOS usually has the service list from pairing.
+        if !refreshesServices, let id = serialPortID {
             open(id)
         } else if device.performSDPQuery(self) != kIOReturnSuccess {
-            open(fallbackID)
+            open(serialPortID ?? fallbackID)
         }
     }
 
@@ -57,7 +60,7 @@ final class HeadsetChannel: NSObject, IOBluetoothRFCOMMChannelDelegate {
     }
 
     /// The channel number of the "Serial Port" service in the cached service list.
-    static func serialPortChannel(of device: IOBluetoothDevice) -> BluetoothRFCOMMChannelID? {
+    private var serialPortID: BluetoothRFCOMMChannelID? {
         guard let uuid = IOBluetoothSDPUUID(uuid16: 0x1101),
               let record = device.getServiceRecord(for: uuid) else { return nil }
         var id: BluetoothRFCOMMChannelID = 0
@@ -89,7 +92,7 @@ final class HeadsetChannel: NSObject, IOBluetoothRFCOMMChannelDelegate {
     // MARK: - IOBluetooth callbacks
 
     @objc func sdpQueryComplete(_ device: IOBluetoothDevice!, status: IOReturn) {
-        open(Self.serialPortChannel(of: self.device) ?? fallbackID)
+        open(serialPortID ?? fallbackID)
     }
 
     func rfcommChannelOpenComplete(_ rfcommChannel: IOBluetoothRFCOMMChannel!, status error: IOReturn) {
