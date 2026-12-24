@@ -3,9 +3,13 @@
 [English](README.en.md) · **中文**
 
 一个清新风格的 macOS 菜单栏小工具：显示当前蓝牙耳机与所有输入设备，一键切换麦克风输入（含切回内置麦克风）。
-新增 Apple AirPods 和 Huawei Freebuds Pro、FreeClip2 兼容，支持查看电量，降噪模式等
+新增 Apple AirPods 和 Huawei Freebuds Pro、FreeClip2 兼容，支持查看电量，降噪模式，支持选择皮肤，可自行定制。
 
 <img width="746" height="422" alt="image" src="https://github.com/user-attachments/assets/a9b76553-e5db-405c-aedb-d931b463c75f" />
+<img width="600" height="716" alt="image" src="https://github.com/user-attachments/assets/4e2a5ef6-8af3-46f1-8de1-ee0c40432d0a" />
+<img width="1000" height="1016" alt="image" src="https://github.com/user-attachments/assets/200ffff9-546c-422e-a52e-da45e584a7dd" />
+<img width="1000" height="1016" alt="image" src="https://github.com/user-attachments/assets/ca2da13c-d4f3-4742-9bfc-0579fe6da45c" />
+
 
 
 ![menubar app](https://img.shields.io/badge/macOS-13%2B-mint) ![swift](https://img.shields.io/badge/Swift-SwiftUI-orange)
@@ -37,9 +41,6 @@ FreeMic 的思路很简单：**把麦克风输入留给内置麦克风，让蓝�
 - 🔄 插拔耳机、系统切换设备时**自动刷新**（CoreAudio 监听，无需手动点）
 - 🪶 常驻菜单栏，无 Dock 图标（`LSUIElement`），纯系统 API、零第三方依赖
 - 🥚 **小彩蛋**：全局快捷键玩转 Mac 键盘背光，顶部弹出胶囊提示、无需任何权限——`Control + K` 开 / 关（开灯始终最低亮度），`Control + Option + =`（+ 键）调亮、`Control + Option + -` 调暗（每档 20%；用 =/- 键避开 Magnet 的 ⌃⌥+方向键；开启时文本框和终端里的 ⌃K「删除到行尾」会失效，可在设置里关闭）
-<img width="306" height="329" alt="iShot_2026-06-13_19 34 39" src="https://github.com/user-attachments/assets/7a4ebb53-2cfe-4092-8d6d-11e964128cf9" />
-<img width="306" height="329" alt="iShot_2026-06-13_19 32 54" src="https://github.com/user-attachments/assets/b0c73b82-f443-4c79-96b5-adae65137c21" />
-
 
 ## 构建与运行
 
