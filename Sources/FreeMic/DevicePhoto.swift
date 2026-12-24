@@ -180,9 +180,13 @@ private struct PhotoLid: View, Animatable {
                 let depth = CGFloat(max(0, cos(angle)))
                 let height = g.coverHeight * depth
                 let bottom = edge + max(0, g.hinge - edge) * depth
-                Image(nsImage: photo.cover).resizable().interpolation(.high)
-                    .scaleEffect(x: 1, y: max(0.001, (bottom - edge + height) / g.coverHeight), anchor: anchor(g.seam))
-                    .offset(y: (bottom - g.seam) * scale)
+                if depth > 0.02 {
+                    Image(nsImage: photo.cover).resizable().interpolation(.high)
+                        // Narrower as it turns away, to stay behind the lid's rounded top.
+                        .scaleEffect(x: 1 - 0.22 * pow(1 - depth, 1.5),
+                                     y: (bottom - edge + height) / g.coverHeight, anchor: anchor(g.seam))
+                        .offset(y: (bottom - g.seam) * scale)
+                }
                 if !isInFront {
                     Image(nsImage: photo.lid).resizable().interpolation(.high)
                         .scaleEffect(x: 1, y: max(0.001, rise), anchor: anchor(g.hinge))
