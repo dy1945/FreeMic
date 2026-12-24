@@ -1,4 +1,5 @@
-# Temporary: compiles this branch on a real macOS SDK. Not meant for master.
+# Temporary: compiles this branch on a real macOS SDK and renders the UI.
+# Not meant for master.
 name: macOS check
 on:
   push:
@@ -10,7 +11,10 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix: {os: [macos-15, macos-26]}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -27,7 +31,16 @@ jobs:
       - name: Package
         if: always()
         run: ./build.sh
+      - name: Render
+        if: always()
+        run: |
+          set -o pipefail
+          mkdir -p renders && .github/render/prepare.sh
+          RENDER_DIR="$PWD/renders" swift test --filter RenderTests 2>&1 | tee render.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "renders-${{ matrix.os }}", path: renders, retention-days: 1}
       - name: Summarise
         if: failure()
         run: |
-          cat build.log test.log 2>/dev/null | grep -E "error:" | sort -u | head -9 | while read -r l; do echo "::error::$l"; done
+          cat build.log test.log render.log 2>/dev/null | grep -E "error:" | sort -u | head -9 | while read -r l; do echo "::error::$l"; done
