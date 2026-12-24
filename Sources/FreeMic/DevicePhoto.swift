@@ -64,7 +64,7 @@ enum PhotographedHeadset: String, CaseIterable, Identifiable {
             .flatMap(NSImage.init(contentsOf:))
     }
 
-    /// The photos are Huawei's, so they aren't in the repository and may not be in this build.
+    /// The photos aren't in the repository (see `tools/device_art.py`), so a build may lack them.
     static let photosAreIncluded = allCases.contains { $0.thumbnail(colour: "blue") != nil }
 }
 

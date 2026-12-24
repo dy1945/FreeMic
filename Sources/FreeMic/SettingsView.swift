@@ -250,8 +250,8 @@ struct CardSettings: View {
                 } header: {
                     Text(loc.t("耳机配色", "Headset colour"))
                 } footer: {
-                    Text(loc.t("耳机不上报自己的颜色，选一次就会记住。用于「原装」皮肤。",
-                               "The headset doesn't report its colour, so pick yours once. Used by the Original skin."))
+                    Text(loc.t("耳机不上报自己的颜色，选一次就会记住。用于「原装」皮肤。\n产品图来源于网络公开资料（华为官网），版权归华为所有。",
+                               "The headset doesn't report its colour, so pick yours once. Used by the Original skin.\nProduct photos come from publicly available material (Huawei's website), © Huawei."))
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)

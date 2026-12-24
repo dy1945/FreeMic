@@ -8,8 +8,8 @@
     uv run tools/device_art.py
 
 Writes Resources/DeviceArt/<model>/<colour>/<layer>.png, which build.sh puts in
-the app. The photos are Huawei's, so that folder is git-ignored: run this
-yourself, for your own use. Without it the app shows its own drawings.
+the app. The photos come from Huawei's public website and are (c) Huawei; that
+folder is git-ignored. Without it the app shows its own drawings.
 
 Each photo shows the case open. Closing it again takes six layers, back to front:
 

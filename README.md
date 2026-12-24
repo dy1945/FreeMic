@@ -26,7 +26,7 @@ FreeMic 的思路很简单：**把麦克风输入留给内置麦克风，让蓝�
 - 🚦 **A2DP / HFP 状态感知**：实时显示耳机当前处于 **A2DP 高音质**还是 **HFP 通话模式**（音质降级）——面板头部状态行 + 菜单栏图标（A2DP 绿色、HFP 琥珀色）。判定依据是 CoreAudio 输出采样率（低于 32kHz 即通话模式）与蓝牙麦占用状态，双重信号互补。耳机同时连着手机、由**手机通话**导致的通话模式（本机既没用麦也没放声）显示为「其他设备通话中」，不报警
 - 🔍 **占用归因**：一旦有 App **直接打开**蓝牙麦（绕过「默认输入」锁定，例如某些会议 / 语音 App 自己指定麦克风），面板立即弹出琥珀色横幅**点名是谁**（基于 macOS 12+ 的 AudioProcessObject API），并可发送系统通知（默认开启，首次触发时才请求通知权限）；结束后保留一条「上次占用」记录，方便秋后算账
 - 🎉 **连接动效卡片（FreeBuds 开盖弹窗同款）**：蓝牙耳机一连上，屏幕顶部的刘海就「长」出一张黑色卡片——充电盒翻盖、两只耳机从盒里弹出并轻轻悬浮，左耳 / 右耳 / 充电盒电量圆环依次转满、数字跟着跳。悬停暂停、单击收起，约 6 秒自动缩回刘海。头戴式耳机换成耳机图标入场；只报总电量的耳机（多数 FreeBuds）显示单个圆环。点面板左上角的耳机图标可随时重播（默认开启，可在设置里关闭）
-- 🎄 **卡片皮肤**：在设置 → 开盖卡片里给动效卡片换肤，目前有「原装」和「圣诞」。「原装」可以显示 FreeBuds Pro 5 / FreeClip 2 的官方产品图，并按你的配色选择，见[使用官方产品图](#使用官方产品图可选)
+- 🎄 **卡片皮肤**：在设置 → 开盖卡片里给动效卡片换肤，目前有「原装」和「圣诞」。「原装」可以显示 FreeBuds Pro 5 / FreeClip 2 的官方产品图，并按你的配色选择，见[使用官方产品图](#使用官方产品图从源码编译时)
 - 🔗 **直连 FreeBuds（原型）**：走耳机自己的蓝牙数据通道，直接读取左右耳 / 充电盒的精确电量与充电状态、降噪模式、手势设置，以及双连接的另一台设备。开盖时卡片提示「已开盖」并附一行手势提示；在耳机上切换降噪时，屏幕顶部弹出反馈。**只读**，不修改耳机的任何设置。默认关闭，在设置 → 耳机与手势里打开，首次会请求蓝牙权限；适用于名称含 FreeBuds / FreeClip / FreeLace 的华为耳机
 - 🏝️ **灵动岛音量提示**：调节音量时在屏幕顶部（刘海 / 灵动岛位置）弹出一枚悬浮胶囊，显示当前**输出设备名称**与音量（**进度条 + 百分比**），约 1.6 秒自动消失。单窗口复用、事件驱动，尽量轻量（默认开启，可在设置里关闭）
 - 🌐 **中文 / English 界面**：默认跟随系统语言，也可在设置的「语言 / Language」里手动切换，即时生效
@@ -103,14 +103,14 @@ FreeMic.app/Contents/MacOS/FreeMic --list
 
 因此它**与会议软件无关**，钉钉 / 飞书 / Zoom / 系统电话乃至任何占用耳机麦克风的程序都适用；整条链路只读 CoreAudio 属性，**同样无需任何权限**。该配置**默认开启**，可在设置里随时关闭（持久化在 `UserDefaults`，键 `autoRevertToBuiltInMic`）。
 
-### 使用官方产品图（可选）
+### 使用官方产品图（从源码编译时）
 
 ```bash
 uv run tools/device_art.py   # 从华为官网下载并拆层，存到 Resources/DeviceArt/
 ./build.sh
 ```
 
-图片版权归华为，仅供自己使用，所以不进仓库（已加入 `.gitignore`）；`build.sh` 只把图放进本机的 `FreeMic.app`，发布用的 zip 不含图。**带图的 App 请不要公开发布**。没有图片时，卡片使用手绘造型。
+Release 里的 App 已经带图；自己从源码编译时才需要这一步，图片不在仓库里。没有图片时，卡片使用手绘造型。产品图来源于网络公开资料（华为官网），版权归华为所有。
 
 ### 直连 FreeBuds 的限制
 
@@ -121,7 +121,7 @@ uv run tools/device_art.py   # 从华为官网下载并拆层，存到 Resources
 
 ## 致谢与参考来源
 - **[OpenFreebuds](https://github.com/melianmiko/OpenFreebuds)**（作者 [melianmiko](https://github.com/melianmiko) 及贡献者，GPL-3.0）—— 特别感谢！「直连 FreeBuds」能做出来，全靠这个项目对华为耳机蓝牙协议的逆向研究。FreeMic 参考了它的协议资料：数据帧格式与校验方式，电量、降噪、手势、双连接的命令编号和字段含义，以及各型号支持的功能。FreeMic 用 Swift 独立实现，没有复制它的代码。想在电脑上完整控制华为耳机，推荐直接用它
-- [华为官网](https://consumer.huawei.com/cn/headphones/) —— [FreeBuds Pro 5](https://consumer.huawei.com/cn/headphones/freebuds-pro-5/)、[FreeClip 2](https://consumer.huawei.com/cn/headphones/freeclip2/) 的产品图与配色名称。图片版权归华为，本仓库和发布包均不包含。FreeMic 与华为无关联
+- [华为官网](https://consumer.huawei.com/cn/headphones/) —— [FreeBuds Pro 5](https://consumer.huawei.com/cn/headphones/freebuds-pro-5/)、[FreeClip 2](https://consumer.huawei.com/cn/headphones/freeclip2/) 的产品图与配色名称。产品图来源于网络公开资料，版权归华为所有，仅用于展示对应型号。FreeMic 与华为无关联，如有侵权请提 issue，会立即移除
 - [LINUX DO](https://linux.do/) - 新的理想型社区
 
 ## 许可协议
