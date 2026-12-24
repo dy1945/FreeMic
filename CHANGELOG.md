@@ -1,5 +1,23 @@
 # 更新日志 · Changelog
 
+## v0.0.9 — 🔗 直连 FreeBuds（原型）/ FreeBuds direct link (prototype)
+
+新增设置项「直连 FreeBuds」（`UserDefaults` 键 `freeBudsDirectLink`，默认关）。打开后走耳机自己的蓝牙数据通道读取信息，**只读**，不修改耳机设置；首次打开会请求蓝牙权限。
+New setting “FreeBuds direct link” (`UserDefaults` key `freeBudsDirectLink`, off by default). It reads from the headset over its own Bluetooth data channel. **Read-only**; asks for Bluetooth permission when first switched on.
+
+- 🔋 **精确电量**：左耳 / 右耳 / 充电盒分别显示，充电中带闪电标记；面板新增电量条，连接卡片显示三个圆环。
+  **Exact battery** for left / right / case, with a bolt while charging: a strip in the panel and three rings on the connect card.
+- 📦 **开盖提示**：连上时两只耳机还在盒里，卡片显示「已开盖 · 耳机在充电盒内」。
+  **Lid-open prompt**: if both buds are still in the case when they connect, the card says “Case open · buds inside”.
+- 👆 **手势提示**：读取耳机当前的手势设置，在连接卡片底部显示一行，面板里可展开完整列表。
+  **Gesture hints**: the gestures as currently set on the headset — one line on the connect card, the full list in the panel.
+- 💬 **降噪反馈**：在耳机上切换降噪 / 透传 / 关闭时，屏幕顶部弹出胶囊确认。
+  **Noise-control feedback**: a pill confirms switching between noise cancellation, awareness and off on the buds.
+- 📱 **双连接**：面板显示耳机同时连着的另一台设备。耳机掉到通话音质、而它报告是另一台设备在使用时，不再报琥珀色警告。
+  **Dual connection**: the panel shows the other device the headset is connected to. When the headset drops to call quality and reports that its other device is using it, the amber warning stays off.
+
+---
+
 ## v0.0.8 — 🎉 连接动效卡片 / Connect card
 
 - 致敬 FreeBuds 开盖弹窗：蓝牙耳机连上 Mac 的瞬间，刘海里「长」出一张黑色卡片——胶囊先从刘海尺寸展开成卡片，充电盒翻盖，两只耳机错峰弹出并缓慢悬浮，左耳 / 右耳 / 充电盒电量圆环依次转满、百分比数字同步跳动。悬停暂停倒计时，单击立刻收起，约 6 秒后自动缩回刘海；无刘海机型从屏幕顶边垂下。

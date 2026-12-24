@@ -1,4 +1,5 @@
 import Foundation
+import FreeBudsKit
 import IOKit
 
 /// Battery levels for the connected Bluetooth headphone, in `0...100`.
@@ -11,12 +12,15 @@ struct BatteryReading: Equatable {
     ///  • `overEar`  头戴式 — a single battery, no case, no per-side.
     ///  • `unknown`  can't tell from the data macOS exposes.
     enum Form: Equatable { case earbuds, overEar, unknown }
+    enum Part { case left, right, chargingCase }
 
     var single: Int?
     var left: Int?
     var right: Int?
     var caseLevel: Int?
     var form: Form = .unknown
+    /// Parts charging right now. Only the direct FreeBuds link knows.
+    var charging: Set<Part> = []
 
     var isEmpty: Bool { single == nil && left == nil && right == nil && caseLevel == nil }
 
@@ -30,6 +34,21 @@ struct BatteryReading: Equatable {
     var primary: Int? {
         if let single { return single }
         return [left, right].compactMap { $0 }.min()
+    }
+}
+
+extension BatteryReading {
+    /// A reading taken straight from a Huawei headset. Its combined level is
+    /// that of the *fuller* bud, so it's used only when there's nothing better.
+    init(_ battery: FreeBudsBattery, deviceName: String) {
+        left = battery.left.level
+        right = battery.right.level
+        caseLevel = battery.chargingCase.level
+        single = hasPerBud ? nil : battery.overall
+        form = bt_classifyForm(name: deviceName, hasPerBud: hasPerBud, hasCase: caseLevel != nil)
+        if battery.left.isCharging { charging.insert(.left) }
+        if battery.right.isCharging { charging.insert(.right) }
+        if battery.chargingCase.isCharging { charging.insert(.chargingCase) }
     }
 }
 

@@ -61,6 +61,20 @@ func ca_name(_ id: AudioDeviceID) -> String {
     return n.takeRetainedValue() as String
 }
 
+/// Persistent unique ID of the device; empty if unavailable. For Bluetooth
+/// devices it usually contains the hardware address, though that's undocumented.
+func ca_uid(_ id: AudioDeviceID) -> String {
+    var address = AudioObjectPropertyAddress(
+        mSelector: kAudioDevicePropertyDeviceUID,
+        mScope: kAudioObjectPropertyScopeGlobal,
+        mElement: kAudioObjectPropertyElementMain)
+    var uid: Unmanaged<CFString>?
+    var size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
+    let status = AudioObjectGetPropertyData(id, &address, 0, nil, &size, &uid)
+    guard status == noErr, let u = uid else { return "" }
+    return u.takeRetainedValue() as String
+}
+
 /// Number of audio channels a device exposes in the given scope.
 private func ca_channelCount(_ id: AudioDeviceID, scope: AudioObjectPropertyScope) -> Int {
     var address = AudioObjectPropertyAddress(

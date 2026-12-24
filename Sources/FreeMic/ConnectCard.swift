@@ -53,6 +53,8 @@ final class ConnectCardController {
             model.form = form
             model.battery = battery
             model.batteryLoaded = loaded || !battery.isEmpty
+            model.budsInCase = false
+            model.gestureHint = nil
             model.topInset = notch
         }
         model.reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -78,6 +80,13 @@ final class ConnectCardController {
         // A name-based guess may have been wrong; trust real per-bud / case data,
         // but only before the illustration has started animating.
         if !model.lidOpen, battery.form != .unknown { model.form = battery.form }
+    }
+
+    /// Adds what only the direct FreeBuds link knows.
+    func update(budsInCase: Bool, gestureHint: String?, for name: String) {
+        guard isShowing, model.deviceName == name else { return }
+        if model.budsInCase != budsInCase { model.budsInCase = budsInCase }
+        if model.gestureHint != gestureHint { model.gestureHint = gestureHint }
     }
 
     /// Collapses back into the notch and hides.
@@ -146,11 +155,11 @@ final class ConnectCardController {
     }
 
     /// Top-center, flush with the screen's top edge, sized for the expanded
-    /// card plus room for its shadow.
+    /// card (with its hint line) plus room for its shadow.
     private func position(_ panel: NSPanel) {
         guard let screen = NSScreen.main else { return }
         let f = screen.frame
-        let height = ConnectCardView.bodyHeight + model.topInset + shadowRoom
+        let height = ConnectCardView.bodyHeight + ConnectCardView.hintHeight + model.topInset + shadowRoom
         panel.setFrame(NSRect(x: f.midX - panelWidth / 2, y: f.maxY - height,
                               width: panelWidth, height: height), display: true)
     }
@@ -177,6 +186,9 @@ final class ConnectCardModel: ObservableObject {
     @Published var form: BatteryReading.Form = .unknown
     @Published var battery = BatteryReading()
     @Published var batteryLoaded = false
+    /// Connected but still in the case, i.e. the lid was just opened.
+    @Published var budsInCase = false
+    @Published var gestureHint: String?
     @Published var topInset: CGFloat = 0
 
     var reduceMotion = false
@@ -194,6 +206,8 @@ struct ConnectCardView: View {
 
     static let cardWidth: CGFloat = 372
     static let bodyHeight: CGFloat = 150
+    /// Added below the body when there's a gesture hint to show.
+    static let hintHeight: CGFloat = 26
     private static let pillWidth: CGFloat = 186
 
     private var expanded: Bool { model.phase == .expanded }
@@ -210,7 +224,8 @@ struct ConnectCardView: View {
 
     private var card: some View {
         let width = expanded ? Self.cardWidth : Self.pillWidth
-        let height = expanded ? Self.bodyHeight + model.topInset : pillHeight
+        let hintHeight = model.gestureHint == nil ? 0 : Self.hintHeight
+        let height = expanded ? Self.bodyHeight + hintHeight + model.topInset : pillHeight
         let radius: CGFloat = expanded ? 34 : pillHeight / 2
         // Square top, rounded bottom — reads as the notch itself growing.
         let shape = UnevenRoundedRectangle(topLeadingRadius: 0,
@@ -218,7 +233,11 @@ struct ConnectCardView: View {
                                            bottomTrailingRadius: radius,
                                            topTrailingRadius: 0,
                                            style: .continuous)
-        return content
+        let stack = VStack(spacing: 0) {
+            content
+            if let hint = model.gestureHint { hintRow(hint) }
+        }
+        return stack
             .padding(.top, model.topInset)
             .opacity(expanded ? 1 : 0)
             .scaleEffect(expanded ? 1 : 0.94, anchor: .top)
@@ -231,6 +250,7 @@ struct ConnectCardView: View {
         .shadow(color: .black.opacity(expanded ? 0.4 : 0), radius: 14, x: 0, y: 6)
         .opacity(model.phase == .hidden ? 0 : 1)
         .animation(.spring(response: 0.46, dampingFraction: 0.76), value: model.phase)
+        .animation(.spring(response: 0.46, dampingFraction: 0.86), value: model.gestureHint)
         .contentShape(shape)
         .onHover { model.onHover($0) }
         .onTapGesture { model.onTap() }
@@ -250,7 +270,9 @@ struct ConnectCardView: View {
                     .lineLimit(1)
                 HStack(spacing: 5) {
                     Circle().fill(Color.green).frame(width: 6, height: 6)
-                    Text(loc.t("已连接到这台 Mac", "Connected to this Mac"))
+                    Text(model.budsInCase
+                         ? loc.t("已开盖 · 耳机在充电盒内", "Case open · buds inside")
+                         : loc.t("已连接到这台 Mac", "Connected to this Mac"))
                         .font(.system(size: 11))
                         .foregroundStyle(.white.opacity(0.6))
                         .lineLimit(1)
@@ -269,6 +291,21 @@ struct ConnectCardView: View {
         .frame(width: Self.cardWidth, height: Self.bodyHeight)
     }
 
+    /// What the buds' gestures are set to, as read from the headset.
+    private func hintRow(_ hint: String) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: "hand.tap")
+                .font(.system(size: 10))
+            Text(hint)
+                .font(.system(size: 11))
+                .lineLimit(1)
+        }
+        .foregroundStyle(.white.opacity(0.55))
+        .padding(.horizontal, 28)
+        .frame(width: Self.cardWidth, height: Self.hintHeight, alignment: .top)
+        .transition(.opacity)
+    }
+
     @ViewBuilder
     private var illustration: some View {
         switch model.form {
@@ -283,13 +320,18 @@ struct ConnectCardView: View {
         let id: String
         let label: String
         let level: Int
+        var isCharging = false
     }
 
     private var items: [Item] {
         let b = model.battery
         var out: [Item] = []
-        if let l = b.left { out.append(Item(id: "L", label: loc.t("左耳", "Left"), level: l)) }
-        if let r = b.right { out.append(Item(id: "R", label: loc.t("右耳", "Right"), level: r)) }
+        if let l = b.left {
+            out.append(Item(id: "L", label: loc.t("左耳", "Left"), level: l, isCharging: b.charging.contains(.left)))
+        }
+        if let r = b.right {
+            out.append(Item(id: "R", label: loc.t("右耳", "Right"), level: r, isCharging: b.charging.contains(.right)))
+        }
         if out.isEmpty, let s = b.single {
             let label: String
             switch model.form {
@@ -298,7 +340,10 @@ struct ConnectCardView: View {
             }
             out.append(Item(id: "S", label: label, level: s))
         }
-        if let c = b.caseLevel { out.append(Item(id: "C", label: loc.t("充电盒", "Case"), level: c)) }
+        if let c = b.caseLevel {
+            out.append(Item(id: "C", label: loc.t("充电盒", "Case"), level: c,
+                            isCharging: b.charging.contains(.chargingCase)))
+        }
         return out
     }
 
@@ -320,7 +365,7 @@ struct ConnectCardView: View {
         } else {
             HStack(spacing: 16) {
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                    BatteryRing(level: item.level, label: item.label,
+                    BatteryRing(level: item.level, label: item.label, isCharging: item.isCharging,
                                 armed: model.ringsOn, delay: Double(index) * 0.12)
                 }
             }
@@ -332,6 +377,7 @@ struct ConnectCardView: View {
 private struct BatteryRing: View {
     let level: Int
     let label: String
+    let isCharging: Bool
     let armed: Bool
     let delay: Double
 
@@ -357,10 +403,15 @@ private struct BatteryRing: View {
                 Color.clear.modifier(CountingPercent(value: value))
             }
             .frame(width: 44, height: 44)
-            Text(label)
-                .font(.system(size: 10))
-                .foregroundStyle(.white.opacity(0.55))
-                .lineLimit(1)
+            HStack(spacing: 2) {
+                if isCharging {
+                    Image(systemName: "bolt.fill").font(.system(size: 8))
+                }
+                Text(label)
+                    .font(.system(size: 10))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(.white.opacity(0.55))
         }
         .animation(.easeOut(duration: 0.5), value: level)
         .onAppear { if armed { fill() } }

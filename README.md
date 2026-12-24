@@ -26,6 +26,7 @@ FreeMic 的思路很简单：**把麦克风输入留给内置麦克风，让蓝�
 - 🚦 **A2DP / HFP 状态感知**：实时显示耳机当前处于 **A2DP 高音质**还是 **HFP 通话模式**（音质降级）——面板头部状态行 + 菜单栏图标（A2DP 绿色、HFP 琥珀色）。判定依据是 CoreAudio 输出采样率（低于 32kHz 即通话模式）与蓝牙麦占用状态，双重信号互补
 - 🔍 **占用归因**：一旦有 App **直接打开**蓝牙麦（绕过「默认输入」锁定，例如某些会议 / 语音 App 自己指定麦克风），面板立即弹出琥珀色横幅**点名是谁**（基于 macOS 12+ 的 AudioProcessObject API），并可发送系统通知（默认开启，首次触发时才请求通知权限）；结束后保留一条「上次占用」记录，方便秋后算账
 - 🎉 **连接动效卡片（FreeBuds 开盖弹窗同款）**：蓝牙耳机一连上，屏幕顶部的刘海就「长」出一张黑色卡片——充电盒翻盖、两只耳机从盒里弹出并轻轻悬浮，左耳 / 右耳 / 充电盒电量圆环依次转满、数字跟着跳。悬停暂停、单击收起，约 6 秒自动缩回刘海。头戴式耳机换成耳机图标入场；只报总电量的耳机（多数 FreeBuds）显示单个圆环。点面板左上角的耳机图标可随时重播（默认开启，可在面板关闭）
+- 🔗 **直连 FreeBuds（原型）**：走耳机自己的蓝牙数据通道，直接读取左右耳 / 充电盒的精确电量与充电状态、降噪模式、手势设置，以及双连接的另一台设备。开盖时卡片提示「已开盖」并附一行手势提示；在耳机上切换降噪时，屏幕顶部弹出反馈。**只读**，不修改耳机的任何设置。默认关闭，在面板里打开，首次会请求蓝牙权限；适用于名称含 FreeBuds / FreeClip / FreeLace 的华为耳机
 - 🏝️ **灵动岛音量提示**：调节音量时在屏幕顶部（刘海 / 灵动岛位置）弹出一枚悬浮胶囊，显示当前**输出设备名称**与音量（**进度条 + 百分比**），约 1.6 秒自动消失。单窗口复用、事件驱动，尽量轻量（默认开启，可在面板关闭）
 - 🌐 **中文 / English 界面**：默认跟随系统语言，也可在面板「语言 / Language」里手动切换，即时生效
 - 🔄 插拔耳机、系统切换设备时**自动刷新**（CoreAudio 监听，无需手动点）
@@ -73,13 +74,19 @@ FreeMic.app/Contents/MacOS/FreeMic --list
 | `Sources/FreeMic/PopoverView.swift` | 清新风格面板 UI |
 | `Sources/FreeMic/VolumeHUD.swift` | 灵动岛风格音量悬浮窗（`NSPanel` + SwiftUI） |
 | `Sources/FreeMic/ConnectCard.swift` | 耳机连接动效卡片（开盒 / 弹出 / 电量圆环） |
+| `Sources/FreeMic/HeadsetLink.swift` | 直连华为耳机：何时连接、重试、状态发布与诊断报告 |
+| `Sources/FreeMic/HeadsetChannel.swift` | 蓝牙数据通道（IOBluetooth RFCOMM）的收发 |
+| `Sources/FreeMic/HeadsetHUD.swift` | 在耳机上切换降噪时的反馈胶囊 |
+| `Sources/FreeMic/FreeBudsText.swift` | 降噪模式 / 手势的中英文名称 |
+| `Sources/FreeBudsKit/` | 华为耳机协议的解析与会话逻辑，不依赖系统框架 |
+| `Tests/FreeBudsKitTests/` | 协议测试（`swift test`，需要 Xcode） |
 | `icon_build/MakeIcon.swift` | 用 CoreGraphics 生成 App 图标与菜单栏模板图的脚本 |
 | `Resources/AppIcon.icns` | 打包进 `.app` 的应用图标 |
 | `Info.plist` / `build.sh` | 打包成 `.app` 的配置与脚本 |
 
 ## 说明
 
-切换默认输入设备使用 CoreAudio 公共 API，不采集音频，因此**无需麦克风权限**。
+切换默认输入设备使用 CoreAudio 公共 API，不采集音频，因此**无需麦克风权限**。只有打开「直连 FreeBuds」才需要蓝牙权限，不打开就不会请求。
 
 ### 自动切回是怎么判断「会议结束」的
 
@@ -91,7 +98,15 @@ FreeMic.app/Contents/MacOS/FreeMic --list
 
 因此它**与会议软件无关**，钉钉 / 飞书 / Zoom / 系统电话乃至任何占用耳机麦克风的程序都适用；整条链路只读 CoreAudio 属性，**同样无需任何权限**。该配置**默认开启**，可在面板开关随时关闭（持久化在 `UserDefaults`，键 `autoRevertToBuiltInMic`）。
 
+### 直连 FreeBuds 的限制
+
+- 协议没有官方文档，来自社区逆向，固件更新可能使其失效。读不到时自动退回系统提供的电量。
+- 只在耳机**已连上这台 Mac、并且是当前输出设备**时工作，不会主动去连耳机，以免把它从手机上抢过来。
+- 播放 / 暂停、切歌这类手势走的是系统媒体键，耳机不会通过数据通道上报，所以没有对应的反馈；音量手势由音量提示负责。
+- 遇到问题可在面板点「复制诊断」，内容是耳机发来的原始数据，不含已配对设备的名称和地址。
+
 ## 致谢
+- [OpenFreebuds](https://github.com/melianmiko/OpenFreebuds) - 华为耳机协议的逆向资料（FreeMic 为独立实现，未使用其代码）
 - [LINUX DO](https://linux.do/) - 新的理想型社区
 
 ## 许可协议

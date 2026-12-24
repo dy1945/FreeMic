@@ -7,7 +7,18 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "FreeMic",
+            dependencies: ["FreeBudsKit"],
             path: "Sources/FreeMic"
+        ),
+        // Huawei headset protocol. No Apple frameworks, so it's testable without a headset.
+        .target(
+            name: "FreeBudsKit",
+            path: "Sources/FreeBudsKit"
+        ),
+        .testTarget(
+            name: "FreeBudsKitTests",
+            dependencies: ["FreeBudsKit"],
+            path: "Tests/FreeBudsKitTests"
         )
     ]
 )

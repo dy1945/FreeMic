@@ -1,17 +1,29 @@
 import SwiftUI
 import AppKit
+import FreeBudsKit
 
 /// The clean, fresh-styled panel shown when clicking the menu bar icon.
 struct PopoverView: View {
     @ObservedObject var audio: AudioManager
+    @ObservedObject var headset: HeadsetLink
     @ObservedObject private var loc = Localization.shared
+    @State private var showsGestures = false
 
     /// Soft mint accent — the "fresh" look.
     private let accent = Color(red: 0.18, green: 0.78, blue: 0.66)
 
+    init(audio: AudioManager) {
+        self.audio = audio
+        headset = audio.headset
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
+
+            if !batteryParts.isEmpty {
+                batteryStrip.padding(.top, 12)
+            }
 
             if audio.headphoneProfile == .hfp {
                 hfpBanner
@@ -27,6 +39,10 @@ struct PopoverView: View {
                 .foregroundStyle(.tertiary)
                 .padding(.top, 8)
                 .transition(.opacity)
+            }
+
+            if headset.status == .ready {
+                headsetDetails.padding(.top, 12)
             }
 
             Divider().padding(.vertical, 12)
@@ -112,6 +128,101 @@ struct PopoverView: View {
             "No Bluetooth mic use detected; app playback or system audio routing may have triggered it")
     }
 
+    // MARK: - Huawei headset details (direct link)
+
+    private var headsetDetails: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            if let noise = headset.state.noiseControl {
+                detailRow(loc.t("噪声控制", "Noise control"),
+                          [noise.title, noise.detailTitle].compactMap { $0 }.joined(separator: " · "))
+            }
+            ForEach(headset.otherHosts, id: \.address) { host in
+                detailRow(loc.t("双连接", "Also connected"),
+                          hostName(host) + " · " + (host.isInUse
+                              ? loc.t("正在使用耳机", "using the headset")
+                              : loc.t("已连接", "idle")))
+            }
+            if !headset.state.gestures.isEmpty {
+                Button { showsGestures.toggle() } label: {
+                    HStack(spacing: 4) {
+                        Text(loc.t("手势", "Gestures"))
+                        Spacer()
+                        Image(systemName: showsGestures ? "chevron.up" : "chevron.down")
+                            .font(.system(size: 9, weight: .semibold))
+                    }
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
+                if showsGestures {
+                    ForEach(headset.state.gestures, id: \.gesture) { setting in
+                        detailRow(setting.gesture.title, setting.actionTitle
+                            + (setting.isFactoryDefault ? loc.t("（出厂默认）", " (default)") : ""))
+                            .padding(.leading, 8)
+                    }
+                }
+            }
+        }
+    }
+
+    private func detailRow(_ title: String, _ value: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(title).foregroundStyle(.secondary)
+            Spacer(minLength: 8)
+            Text(value)
+                .foregroundStyle(.primary)
+                .multilineTextAlignment(.trailing)
+        }
+        .font(.system(size: 11))
+    }
+
+    private func hostName(_ host: FreeBudsHost) -> String {
+        host.name.isEmpty ? loc.t("另一台设备", "Another device") : host.name
+    }
+
+    /// The link's switch, with a caption saying what it does or what it's waiting for.
+    private var headsetLinkSetting: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            settingRow(loc.t("直连 FreeBuds", "FreeBuds direct link"), isOn: $headset.enabled)
+            HStack(spacing: 6) {
+                Text(headsetLinkCaption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                if headset.status == .needsPermission {
+                    Button(loc.t("去开启", "Open Settings")) { openBluetoothPrivacySettings() }
+                } else if headset.enabled {
+                    Button(loc.t("复制诊断", "Copy report")) { headset.copyReport() }
+                        .help(loc.t("复制耳机发来的原始数据，不含已配对设备的名称和地址",
+                                    "Copies what the headset sent, without paired devices' names or addresses"))
+                }
+            }
+            .buttonStyle(.link)
+            .font(.system(size: 10))
+        }
+    }
+
+    private var headsetLinkCaption: String {
+        guard headset.enabled else {
+            return loc.t("精确电量、降噪和手势。只读取，不改耳机设置；需要蓝牙权限",
+                         "Exact battery, noise control and gestures. Read-only; needs Bluetooth permission")
+        }
+        switch headset.status {
+        case .off: return loc.t("连接华为耳机后自动启用", "Starts when a Huawei headset is connected")
+        case .needsPermission: return loc.t("需要蓝牙权限", "Needs Bluetooth permission")
+        case .connecting: return loc.t("正在连接耳机…", "Connecting to the headset…")
+        case .ready: return loc.t("已连接", "Connected")
+        }
+    }
+
+    private func openBluetoothPrivacySettings() {
+        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Bluetooth")
+        else { return }
+        NSWorkspace.shared.open(url)
+    }
+
     // MARK: - Settings
 
     private var settingsSection: some View {
@@ -132,6 +243,10 @@ struct PopoverView: View {
 
             settingRow(loc.t("连接耳机时弹出动画卡片", "Show card when headphones connect"),
                        isOn: $audio.connectCardEnabled)
+
+            if headset.isSupported || headset.enabled {
+                headsetLinkSetting
+            }
 
             languageRow
 
@@ -233,16 +348,71 @@ struct PopoverView: View {
         switch audio.headphoneProfile {
         case .a2dp: return loc.t("A2DP · 高音质输出", "A2DP · High-quality output")
         case .hfp: return loc.t("HFP · 通话模式（音质降级）", "HFP · Call mode (degraded)")
+        case .busyElsewhere:
+            let name = headset.otherHostInUse.map(hostName) ?? loc.t("另一台设备", "Another device")
+            return String(format: loc.t("%@ 正在使用耳机", "In use by %@"), name)
         case .notBluetooth: return loc.t("已连接 · 正在输出", "Connected · Output")
         }
     }
 
     private var statusDotColor: Color {
         guard audio.outputIsBluetooth else { return Color.secondary.opacity(0.45) }
-        return audio.headphoneProfile == .hfp ? .orange : .green
+        switch audio.headphoneProfile {
+        case .hfp: return .orange
+        case .busyElsewhere: return Color.secondary.opacity(0.45)
+        case .a2dp, .notBluetooth: return .green
+        }
     }
 
-    // MARK: - Battery badge
+    // MARK: - Battery
+
+    private struct BatteryPart: Identifiable {
+        let id: BatteryReading.Part
+        let title: String
+        let level: Int
+        let isCharging: Bool
+    }
+
+    /// Left / right / case, for headsets that report them separately.
+    private var batteryParts: [BatteryPart] {
+        guard audio.outputIsBluetooth else { return [] }
+        let b = audio.battery
+        let parts: [(BatteryReading.Part, String, Int?)] = [
+            (.left, loc.t("左耳", "Left"), b.left),
+            (.right, loc.t("右耳", "Right"), b.right),
+            (.chargingCase, loc.t("充电盒", "Case"), b.caseLevel),
+        ]
+        return parts.compactMap { part, title, level in
+            level.map { BatteryPart(id: part, title: title, level: $0, isCharging: b.charging.contains(part)) }
+        }
+    }
+
+    private var batteryStrip: some View {
+        HStack(spacing: 6) {
+            ForEach(batteryParts) { part in
+                HStack(spacing: 4) {
+                    Text(part.title)
+                        .foregroundStyle(.secondary)
+                    if part.isCharging {
+                        Image(systemName: "bolt.fill")
+                            .font(.system(size: 8))
+                            .foregroundStyle(batteryColor(part.level))
+                    }
+                    Text("\(part.level)%")
+                        .fontWeight(.semibold)
+                        .monospacedDigit()
+                }
+                .font(.system(size: 11))
+                .lineLimit(1)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 6)
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(batteryColor(part.level).opacity(0.12))
+                )
+            }
+        }
+    }
 
     /// Compact battery indicator, shown only when a Bluetooth headphone is the
     /// output and it reports a level — so the header is unchanged otherwise.
@@ -269,18 +439,11 @@ struct PopoverView: View {
         }
     }
 
-    /// Caption that disambiguates what the number means:
-    ///  • per-bud / case detail when the device reports it (e.g. "左 90 · 右 85 · 仓 70"),
-    ///  • else the form factor itself ("耳机" / "头戴") so a lone value is never
-    ///    mistaken for the charging case.
+    /// The form factor ("耳机" / "头戴"), so a lone value is never mistaken for
+    /// the charging case. Not needed when `batteryStrip` spells out the parts.
     private var batteryDetail: String? {
-        let b = audio.battery
-        var parts: [String] = []
-        if let l = b.left  { parts.append(loc.t("左", "L") + " \(l)") }
-        if let r = b.right { parts.append(loc.t("右", "R") + " \(r)") }
-        if let c = b.caseLevel { parts.append(loc.t("仓", "Case") + " \(c)") }
-        if !parts.isEmpty { return parts.joined(separator: " · ") }
-        switch b.form {
+        guard batteryParts.isEmpty else { return nil }
+        switch audio.battery.form {
         case .earbuds: return loc.t("耳机", "Earbuds")   // single value = the buds, not the case
         case .overEar: return loc.t("头戴", "Headphones")
         case .unknown: return nil
