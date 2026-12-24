@@ -26,7 +26,7 @@ FreeMic's idea is simple: **keep the mic input on the built-in microphone so the
 - 🚦 **A2DP / HFP awareness**: see at a glance whether the headset is in **A2DP high-quality** or **HFP call mode** (degraded) — the header status line plus the menu-bar glyph (green = A2DP, amber = HFP). Detection combines the CoreAudio output sample rate (telephony rates mean call mode) with the Bluetooth mic's running state, so one signal covers the other. Call mode caused by **another device** (e.g. a phone call on dual-connected buds, with nothing on the Mac using the mic or playing) shows as "In a call on another device" instead of a warning
 - 🔍 **Offender attribution**: when an app opens the Bluetooth mic *directly* — bypassing the default-input lock, as some meeting / voice apps do — an amber banner **names the culprit** (via the macOS 12+ AudioProcessObject API), optionally as a system notification (on by default; the permission prompt only appears on the first real event). A "last mic grab" note stays behind afterwards so you can settle the score later
 - 🎉 **Connect card (à la FreeBuds lid-open pop-up)**: the moment a Bluetooth headphone connects, a black card grows out of the notch: the charging case flips open, both buds pop out and hover, and the Left / Right / Case battery rings sweep up with counting numbers. Hover pauses it, a click dismisses it, and it shrinks back into the notch after ~6s. Over-ear headphones get a headphones glyph instead; devices that only report one combined level (most FreeBuds) show a single ring. Click the headphone icon at the top-left of the panel to replay it anytime (on by default, can be turned off in Settings)
-- 🎄 **Card skins**: change the card's look in Settings → Connect Card; Classic and Christmas so far
+- 🎄 **Card skins**: change the card's look in Settings → Connect Card; Original and Christmas so far. Original can show the official product photo of FreeBuds Pro 5 / FreeClip 2 in your colour, see [Official product photos](#official-product-photos-optional)
 - 🔗 **FreeBuds direct link (prototype)**: talks to the headset over its own Bluetooth data channel to read exact left / right / case battery and charging state, noise-control mode, gesture settings, and the other device it's connected to. Opening the lid shows "Case open" on the card with a line of gesture hints; switching noise control on the buds pops up a confirmation at the top of the screen. **Read-only** — it never changes a headset setting. Off by default; switch it on in Settings → Headset & Gestures, which asks for Bluetooth permission the first time. For Huawei headsets with FreeBuds / FreeClip / FreeLace in their name
 - 🏝️ **Dynamic Island volume HUD**: when you change the volume, a pill drops from the top of the screen (notch / Dynamic Island area) showing the current **output device name** and volume (**progress bar + percentage**), auto-dismissing after ~1.6s. A single reused window, event-driven, intentionally lightweight (on by default, can be turned off in Settings)
 - 🌐 **中文 / English UI**: follows the system language by default, switchable on the fly via "语言 / Language" in Settings
@@ -72,6 +72,8 @@ Drag `FreeMic.app` into `System Settings → General → Login Items`.
 | `Sources/FreeMic/PopoverView.swift` | The fresh-styled panel UI |
 | `Sources/FreeMic/VolumeHUD.swift` | Dynamic-Island-style volume HUD (`NSPanel` + SwiftUI) |
 | `Sources/FreeMic/SettingsView.swift` | Settings window (General / Headset & Gestures / Connect Card) |
+| `Sources/FreeMic/DevicePhoto.swift` | Opening animation for the official photos; models and colours |
+| `tools/device_art.py` | Downloads the official photos and cuts them into layers |
 | `Sources/FreeMic/CardSkin.swift` | Card skins: colours and artwork; add skins here |
 | `Sources/FreeMic/ConnectCard.swift` | Headphone connect card (case opens, buds pop out, battery rings) |
 | `Sources/FreeMic/Localization.swift` | Lightweight in-code 中文 / English string table |
@@ -98,6 +100,15 @@ It doesn't identify specific apps (fragile and requires per-app adaptation); it 
 3. It only reverts when the **default input is still a Bluetooth device**, that device is **genuinely idle**, and a **built-in mic exists**.
 
 So it's **conferencing-app-agnostic** — works with any app that grabs the headset mic; the whole path only reads CoreAudio properties, so it likewise **needs no permission**. It's **on by default** and can be toggled off in Settings (persisted in `UserDefaults`, key `autoRevertToBuiltInMic`).
+
+### Official product photos (optional)
+
+```bash
+uv run tools/device_art.py   # downloads from Huawei's site and cuts the layers into Resources/DeviceArt/
+./build.sh
+```
+
+The photos are Huawei's, for your own use only, so they're git-ignored; **don't publish an app built with them**. Without them the card uses its own drawings.
 
 ### Limits of the FreeBuds direct link
 

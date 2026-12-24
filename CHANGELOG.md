@@ -11,8 +11,12 @@ New setting “FreeBuds direct link” (`UserDefaults` key `freeBudsDirectLink`,
   **Lid-open prompt**: if both buds are still in the case when they connect, the card says “Case open · ready to use”. Lifting the lid again within 30 s shows it again.
 - 🎬 **开盖动画重做**：盒盖沿后侧铰链向后翻开、露出内侧，始终与底座相连，耳机从盒中升起。
   **Lid animation redrawn**: the lid tips back on its rear hinge and shows its inside, attached to the case throughout, as the buds rise out.
-- 🎄 **卡片皮肤**：连接卡片可以换肤，先提供「经典白」和「圣诞」（雪顶盒盖、毛衣图案、盒内彩灯、戴圣诞帽的耳机、飘雪）。在设置 → 开盖卡片里点选，点了就播放一次（`UserDefaults` 键 `connectCardSkin`）。
-  **Card skins**: the connect card can change its look — Classic and Christmas (snowy lid, knitted pattern, fairy lights, buds in Santa hats, falling snow) to start with. Pick one in Settings → Connect Card and it plays right away (`UserDefaults` key `connectCardSkin`).
+- 🎄 **卡片皮肤**：连接卡片可以换肤，先提供「原装」和「圣诞」（雪顶盒盖、毛衣图案、盒内彩灯、戴圣诞帽的耳机、飘雪）。在设置 → 开盖卡片里点选，点了就播放一次（`UserDefaults` 键 `connectCardSkin`）。
+  **Card skins**: the connect card can change its look — Original and Christmas (snowy lid, knitted pattern, fairy lights, buds in Santa hats, falling snow) to start with. Pick one in Settings → Connect Card and it plays right away (`UserDefaults` key `connectCardSkin`).
+- 📷 **官方原图**：「原装」皮肤认得 FreeBuds Pro 5 和 FreeClip 2，直接用华为官网的产品图做开盖动画，并可在设置里选配色（`UserDefaults` 键 `headsetColours`）。图片版权归华为，不随仓库分发：先运行 `uv run tools/device_art.py` 下载，再 `./build.sh`；没有图片时仍用手绘款。
+  **Official photos**: the Original skin recognises FreeBuds Pro 5 and FreeClip 2 and opens the case in Huawei's own product photo, in the colour picked in Settings (`UserDefaults` key `headsetColours`). The photos belong to Huawei and aren't distributed here: run `uv run tools/device_art.py`, then `./build.sh`. Without them the app uses its drawings.
+- 📎 **适配 FreeClip 2**：其他皮肤下画成耳夹造型，不再是耳机柄。
+  **FreeClip 2**: drawn as clip-on buds in the other skins, instead of stems.
 - ⚙️ **独立设置窗口**：面板只留常看的状态和「禁用蓝牙麦克风」，其余开关、手势说明、语言和关于都移到「设置…」。
   **Settings window**: the panel keeps the live status and “Disable Bluetooth Mic”; every other switch, the gesture list, language and About moved to “Settings…”.
 - 👆 **手势提示**：读取耳机当前的手势设置，在连接卡片底部显示一行，完整列表在设置窗口里。

@@ -232,7 +232,7 @@ struct CardSettings: View {
             Section(loc.t("皮肤", "Skin")) {
                 HStack(spacing: 14) {
                     ForEach(CardSkin.allCases) { skin in
-                        SkinTile(skin: skin, isSelected: skin == audio.connectCardSkin) {
+                        SkinTile(skin: skin, photo: photo(for: skin), isSelected: skin == audio.connectCardSkin) {
                             audio.connectCardSkin = skin
                             audio.previewConnectCard()
                         }
@@ -244,21 +244,86 @@ struct CardSettings: View {
                     Button(loc.t("再播一次", "Play again")) { audio.previewConnectCard() }
                 }
             }
+            if PhotographedHeadset.photosAreIncluded {
+                Section {
+                    ForEach(PhotographedHeadset.allCases) { colourRow($0) }
+                } header: {
+                    Text(loc.t("耳机配色", "Headset colour"))
+                } footer: {
+                    Text(loc.t("耳机不上报自己的颜色，选一次就会记住。用于「原装」皮肤。",
+                               "The headset doesn't report its colour, so pick yours once. Used by the Original skin."))
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
         }
         .formStyle(.grouped)
+    }
+
+    private var connected: PhotographedHeadset? {
+        audio.outputIsBluetooth ? PhotographedHeadset(deviceName: audio.outputName) : nil
+    }
+
+    private func photo(for skin: CardSkin) -> NSImage? {
+        guard skin == .classic else { return nil }
+        let headset = connected ?? .freeBudsPro5
+        return headset.thumbnail(colour: audio.colour(of: headset))
+    }
+
+    private func colourRow(_ headset: PhotographedHeadset) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(headset.title)
+            HStack(spacing: 6) {
+                ForEach(headset.colours) { colour in
+                    let isSelected = audio.colour(of: headset) == colour.id
+                    let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    Button {
+                        audio.headsetColours[headset.id] = colour.id
+                        audio.connectCardSkin = .classic
+                        audio.previewConnectCard(of: headset)
+                    } label: {
+                        VStack(spacing: 4) {
+                            Image(nsImage: headset.thumbnail(colour: colour.id) ?? NSImage())
+                                .resizable()
+                                .interpolation(.high)
+                                .scaledToFit()
+                                .padding(5)
+                                .frame(width: 60, height: 60)
+                                .background(shape.fill(Color(white: 0.5).opacity(0.18)))
+                                .overlay(shape.strokeBorder(isSelected ? accent : .clear, lineWidth: 2))
+                            Text(colour.title)
+                                .font(.system(size: 10, weight: isSelected ? .semibold : .regular))
+                                .foregroundStyle(isSelected ? .primary : .secondary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                                .frame(width: 62)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(headset.title + " " + colour.title)
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+                }
+            }
+        }
+        .padding(.vertical, 2)
     }
 }
 
 /// A skin's case, open, as a picture to pick.
 private struct SkinTile: View {
     let skin: CardSkin
+    /// Shown instead of the drawing.
+    let photo: NSImage?
     let isSelected: Bool
     let action: () -> Void
 
     @StateObject private var model: ConnectCardModel
 
-    init(skin: CardSkin, isSelected: Bool, action: @escaping () -> Void) {
+    init(skin: CardSkin, photo: NSImage?, isSelected: Bool, action: @escaping () -> Void) {
         self.skin = skin
+        self.photo = photo
         self.isSelected = isSelected
         self.action = action
         _model = StateObject(wrappedValue: {
@@ -274,7 +339,7 @@ private struct SkinTile: View {
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         Button(action: action) {
             VStack(spacing: 6) {
-                EarbudsCaseArt(model: model)
+                picture
                     .frame(width: 150, height: 132)
                     .background {
                         ZStack {
@@ -292,5 +357,13 @@ private struct SkinTile: View {
         .buttonStyle(.plain)
         .accessibilityLabel(skin.title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    @ViewBuilder private var picture: some View {
+        if let photo {
+            Image(nsImage: photo).resizable().interpolation(.high).scaledToFit().padding(12)
+        } else {
+            EarbudsCaseArt(model: model)
+        }
     }
 }

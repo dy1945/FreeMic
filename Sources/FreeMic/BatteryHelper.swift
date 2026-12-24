@@ -62,7 +62,7 @@ func bt_classifyForm(name: String, hasPerBud: Bool, hasCase: Bool) -> BatteryRea
     let overEar = ["airpods max", "wh-", "wh1000", "quietcomfort", "qc35", "qc45",
                    "momentum", "px7", "px8", "ath-m", "studio3", "studio pro", "h95", "h9"]
     if overEar.contains(where: n.contains) { return .overEar }
-    let earbuds = ["airpods", "freebuds", "wf-", "earbuds", "buds", "pods",
+    let earbuds = ["airpods", "freebuds", "freeclip", "wf-", "earbuds", "buds", "pods",
                    "liberty", "melody", "jabra elite", "galaxy buds"]
     if earbuds.contains(where: n.contains) { return .earbuds }
     return .unknown

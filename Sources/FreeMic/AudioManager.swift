@@ -132,6 +132,21 @@ final class AudioManager: ObservableObject {
         didSet { UserDefaults.standard.set(connectCardSkin.rawValue, forKey: Self.connectCardSkinKey) }
     }
     private static let connectCardSkinKey = "connectCardSkin"
+
+    /// Setting: the colour of each photographed headset (the headset doesn't
+    /// report its own), by `PhotographedHeadset.id`. Persisted.
+    @Published var headsetColours: [String: String] {
+        didSet { UserDefaults.standard.set(headsetColours, forKey: Self.headsetColoursKey) }
+    }
+    private static let headsetColoursKey = "headsetColours"
+
+    func colour(of headset: PhotographedHeadset) -> String {
+        headsetColours[headset.id] ?? headset.colours[0].id
+    }
+
+    private func photo(of name: String) -> DevicePhoto? {
+        PhotographedHeadset(deviceName: name).flatMap { DevicePhoto($0, colour: colour(of: $0)) }
+    }
     /// Created lazily on the first connect, so launch stays cheap.
     private lazy var connectCard = ConnectCardController()
     /// The Bluetooth output seen on the last refresh (nil = not Bluetooth), so
@@ -189,6 +204,7 @@ final class AudioManager: ObservableObject {
         }
         volumeHUDEnabled = defaults.bool(forKey: Self.volumeHUDKey)
         connectCardSkin = defaults.string(forKey: Self.connectCardSkinKey).flatMap(CardSkin.init) ?? .classic
+        headsetColours = defaults.dictionary(forKey: Self.headsetColoursKey) as? [String: String] ?? [:]
 
         headset.onChange = { [weak self] old in self?.headsetChanged(from: old) }
         refresh()
@@ -305,7 +321,8 @@ final class AudioManager: ObservableObject {
         // an open case are no glitch, though: someone just lifted the lid.
         if connectCardWasSkipped, new.battery?.lidIsOpen == true {
             connectCardWasSkipped = false
-            connectCard.show(deviceName: outputName, battery: battery, skin: connectCardSkin, force: true)
+            connectCard.show(deviceName: outputName, battery: battery, skin: connectCardSkin,
+                             photo: photo(of: outputName), force: true)
         }
         updateConnectCardDetails()
 
@@ -339,25 +356,27 @@ final class AudioManager: ObservableObject {
         connectCardWasSkipped = false
         if let name = current {
             guard didInitialRefresh, connectCardEnabled else { return }
-            connectCardWasSkipped = !connectCard.show(deviceName: name, battery: BatteryReading(), skin: connectCardSkin)
+            connectCardWasSkipped = !connectCard.show(deviceName: name, battery: BatteryReading(), skin: connectCardSkin,
+                                                     photo: photo(of: name))
         } else {
             connectCard.dismiss()
         }
     }
 
     /// Replays the connect card on demand (panel header, settings, `--demo-card`). Uses
-    /// the live headphone when there is one, else a sample FreeBuds reading.
-    func previewConnectCard() {
-        if outputIsBluetooth {
+    /// the live headphone when there is one, else a sample reading; `headset` asks
+    /// for a particular model, connected or not.
+    func previewConnectCard(of headset: PhotographedHeadset? = nil) {
+        if outputIsBluetooth, headset == nil || headset == PhotographedHeadset(deviceName: outputName) {
             connectCard.show(deviceName: outputName, battery: battery, skin: connectCardSkin,
-                             loaded: !battery.isEmpty, force: true)
+                             photo: photo(of: outputName), loaded: !battery.isEmpty, force: true)
             updateConnectCardDetails()
             refreshBattery(force: true)   // the card may be waiting for a level
         } else {
-            let name = "HUAWEI FreeBuds Pro 3"
+            let name = "HUAWEI " + (headset ?? .freeBudsPro5).title
             let demo = BatteryReading(single: nil, left: 86, right: 79, caseLevel: 52, form: .earbuds,
                                       charging: [.chargingCase])
-            connectCard.show(deviceName: name, battery: demo, skin: connectCardSkin, force: true)
+            connectCard.show(deviceName: name, battery: demo, skin: connectCardSkin, photo: photo(of: name), force: true)
             connectCard.update(budsInCase: true, gestureHint: [GestureSetting].cardHintSample, for: name)
         }
     }

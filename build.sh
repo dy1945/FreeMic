@@ -21,6 +21,8 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 lipo -create "$ARM_BIN" "$X86_BIN" -output "$APP/Contents/MacOS/FreeMic"
 cp Info.plist "$APP/Contents/Info.plist"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+# Official product photos, if tools/device_art.py has fetched them.
+if [ -d Resources/DeviceArt ]; then cp -R Resources/DeviceArt "$APP/Contents/Resources/"; fi
 
 echo "▶︎ Ad-hoc codesigning…"
 codesign --force --sign - "$APP" >/dev/null 2>&1 || true

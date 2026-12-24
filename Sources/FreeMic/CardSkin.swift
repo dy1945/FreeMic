@@ -2,6 +2,7 @@ import SwiftUI
 
 /// A look for the connect card: colours, plus artwork pasted onto each part of
 /// the case and buds. The opening animation is the same for every skin.
+/// `classic` shows the headset's official photo instead when there is one.
 ///
 /// To add one, add a case; the compiler then asks for whatever has no default.
 enum CardSkin: String, CaseIterable, Identifiable {
@@ -11,7 +12,7 @@ enum CardSkin: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .classic: return Localization.shared.t("经典白", "Classic")
+        case .classic: return Localization.shared.t("原装", "Original")
         case .christmas: return Localization.shared.t("圣诞", "Christmas")
         }
     }

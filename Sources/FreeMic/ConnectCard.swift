@@ -30,7 +30,7 @@ final class ConnectCardController {
     /// was skipped for having played moments ago.
     @discardableResult
     func show(deviceName: String, battery: BatteryReading, skin: CardSkin,
-              loaded: Bool = false, force: Bool = false) -> Bool {
+              photo: DevicePhoto? = nil, loaded: Bool = false, force: Bool = false) -> Bool {
         if !force, let last = lastShown, last.name == deviceName,
            Date().timeIntervalSince(last.at) < Self.cooldown { return false }
         lastShown = (deviceName, Date())
@@ -55,6 +55,7 @@ final class ConnectCardController {
             model.deviceName = deviceName
             model.form = form
             model.skin = skin
+            model.photo = skin == .classic ? photo : nil
             model.battery = battery
             model.batteryLoaded = loaded || !battery.isEmpty
             model.budsInCase = false
@@ -103,7 +104,10 @@ final class ConnectCardController {
         model.ringsOn = false
         model.phase = .pill
         step(0.26) { $0.phase = .hidden }
-        let work = DispatchWorkItem { [weak self] in self?.panel?.orderOut(nil) }
+        let work = DispatchWorkItem { [weak self] in
+            self?.panel?.orderOut(nil)
+            self?.model.photo = nil   // a few MB
+        }
         timeline.append(work)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.55, execute: work)
     }
@@ -190,6 +194,10 @@ final class ConnectCardModel: ObservableObject {
     @Published var deviceName = ""
     @Published var form: BatteryReading.Form = .unknown
     @Published var skin: CardSkin = .classic
+    /// The headset itself, to show instead of a drawing.
+    @Published var photo: DevicePhoto?
+    /// Clip-on buds rather than stems.
+    var isClipOn: Bool { deviceName.lowercased().contains("freeclip") }
     @Published var battery = BatteryReading()
     @Published var batteryLoaded = false
     /// Connected but still in the case, i.e. the lid was just opened.
@@ -317,9 +325,13 @@ struct ConnectCardView: View {
 
     @ViewBuilder
     private var illustration: some View {
-        switch model.form {
-        case .earbuds: EarbudsCaseArt(model: model)
-        case .overEar, .unknown: HeadphonesArt(model: model)
+        if let photo = model.photo {
+            DevicePhotoArt(model: model, photo: photo)
+        } else {
+            switch model.form {
+            case .earbuds: EarbudsCaseArt(model: model)
+            case .overEar, .unknown: HeadphonesArt(model: model)
+            }
         }
     }
 
@@ -455,7 +467,7 @@ private struct CountingPercent: AnimatableModifier {
 // MARK: - Illustrations
 
 /// Soft accent halo that blooms behind the product once it's revealed.
-private struct Glow: View {
+struct Glow: View {
     let color: Color
     let on: Bool
     var body: some View {
@@ -512,8 +524,12 @@ struct EarbudsCaseArt: View {
         .shadow(color: .black.opacity(0.35), radius: 6, x: 0, y: 4)
     }
 
+    @ViewBuilder private var budShape: some View {
+        if model.isClipOn { ClipBud(skin: model.skin) } else { StemBud(skin: model.skin) }
+    }
+
     private func bud(mirrored: Bool, x: CGFloat, tilt: Double, delay: Double) -> some View {
-        StemBud(skin: model.skin)
+        budShape
             .scaleEffect(x: mirrored ? -1 : 1, y: 1)
             .rotationEffect(.degrees(model.budsOut ? tilt : 0))
             // Even at their highest the stems end inside the case.
@@ -615,6 +631,41 @@ private struct StemBud: View {
                 .fill(Color(white: 0.55))
                 .frame(width: 5, height: 5)
                 .offset(x: 13, y: 40)
+            skin.budTopper
+        }
+        .frame(width: 24, height: 48, alignment: .topLeading)
+        .shadow(color: .black.opacity(0.3), radius: 3, x: 0, y: 2)
+    }
+}
+
+/// A FreeClip-style clip-on earbud: a ball joined to the part behind the ear,
+/// still down in the case, by a soft C-shaped bridge.
+private struct ClipBud: View {
+    let skin: CardSkin
+
+    var body: some View {
+        let bridge = Path { path in
+            path.move(to: CGPoint(x: 13, y: 12))
+            path.addQuadCurve(to: CGPoint(x: 21, y: 46), control: CGPoint(x: 22, y: 18))
+        }.strokedPath(StrokeStyle(lineWidth: 6, lineCap: .round))
+
+        ZStack(alignment: .topLeading) {
+            bridge
+                .fill(porcelain)
+                .overlay { skin.stemArt }
+                .clipShape(bridge)
+            Circle()
+                .fill(porcelain)
+                .frame(width: 20, height: 20)
+            // A slot for sound and a glossy highlight.
+            Capsule()
+                .fill(Color(white: 0.3))
+                .frame(width: 2.5, height: 6)
+                .offset(x: 3, y: 8)
+            Ellipse()
+                .fill(.white)
+                .frame(width: 6, height: 3)
+                .offset(x: 7, y: 2.5)
             skin.budTopper
         }
         .frame(width: 24, height: 48, alignment: .topLeading)

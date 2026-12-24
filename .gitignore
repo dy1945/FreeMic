@@ -23,3 +23,6 @@ icon_build/*.b64.txt
 
 # Claude Code machine-local settings
 .claude/settings.local.json
+
+# Huawei's product photos, made locally by tools/device_art.py
+Resources/DeviceArt/
