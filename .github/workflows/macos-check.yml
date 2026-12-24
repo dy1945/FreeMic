@@ -1,0 +1,30 @@
+# Temporary: compiles this branch on a real macOS SDK. Not meant for master.
+name: macOS check
+on:
+  push:
+    branches: [claude/busy-fermat-dlo1gq]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: sw_vers && swift --version
+      - name: Build
+        run: |
+          set -o pipefail
+          swift build -c release 2>&1 | tee build.log
+      - name: Test
+        if: always()
+        run: |
+          set -o pipefail
+          swift test 2>&1 | tee test.log
+      - name: Package
+        if: always()
+        run: ./build.sh
+      - name: Summarise
+        if: failure()
+        run: |
+          cat build.log test.log 2>/dev/null | grep -E "error:" | sort -u | head -9 | while read -r l; do echo "::error::$l"; done
