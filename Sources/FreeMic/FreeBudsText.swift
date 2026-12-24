@@ -34,6 +34,10 @@ extension NoiseControl {
     }
 }
 
+extension FreeBudsHost {
+    var title: String { name.isEmpty ? t("另一台设备", "Another device") : name }
+}
+
 extension GestureSetting.Gesture {
     var title: String {
         switch self {

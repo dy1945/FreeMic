@@ -50,7 +50,7 @@ final class RenderTests: XCTestCase {
     func testRecordCard() throws {
         Localization.shared.language = .zh
         let m = ConnectCardModel()
-        m.deviceName = "HUAWEI FreeBuds Pro 5"; m.form = .earbuds; m.topInset = 0
+        m.deviceName = "HUAWEI FreeBuds Pro 5"; m.form = .earbuds; m.topInset = 0; m.skin = .christmas
         let host = NSHostingView(rootView: ConnectCardView(model: m))
         host.frame = NSRect(x: 0, y: 0, width: 460, height: 220)
         let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
@@ -98,6 +98,15 @@ final class RenderTests: XCTestCase {
                 try snapshot("\(name)-\(l)", size: NSSize(width: 460, height: 150 + 26 + 44 + inset), ConnectCardView(model: m))
             }
 
+            for form in [BatteryReading.Form.earbuds, .overEar] {
+                let m = ConnectCardModel(); m.skin = .christmas
+                m.deviceName = "HUAWEI FreeBuds Pro 5"; m.form = form; m.topInset = 0
+                m.battery = BatteryReading(single: nil, left: 92, right: 85, caseLevel: 64, form: .earbuds, charging: [.chargingCase])
+                m.batteryLoaded = true; m.phase = .expanded; m.lidOpen = true; m.budsOut = true; m.ringsOn = true
+                m.budsInCase = true; m.gestureHint = [GestureSetting].cardHintSample
+                try snapshot("xmas-\(form == .earbuds ? "buds" : "over")-\(l)", size: NSSize(width: 460, height: 220), ConnectCardView(model: m))
+            }
+
             for (i, noise) in [NoiseControl(level: 3, mode: 1)!, NoiseControl(level: 0, mode: 2)!, NoiseControl(level: 0, mode: 0)!].enumerated() {
                 let m = HeadsetHUDModel()
                 m.symbol = noise.symbol; m.title = noise.title; m.detail = noise.detailTitle; m.shown = true
@@ -113,15 +122,21 @@ final class RenderTests: XCTestCase {
             let link = audio.headset
             link.outputChanged(name: "HUAWEI FreeBuds Pro 5", uid: "")
             try snapshot("panel-off-\(l)", size: nil, settle: 0.5, PopoverView(audio: audio))
+            let window = NSSize(width: 500, height: 480), dark = language == .en
+            try snapshot("set-window-\(l)", size: window, dark: dark, settle: 1, SettingsView(audio: audio))
+            try snapshot("set-headset-off-\(l)", size: window, dark: dark, settle: 1, HeadsetSettings(headset: link))
+            audio.connectCardSkin = .christmas
+            try snapshot("set-card-\(l)", size: window, dark: dark, settle: 1, CardSettings(audio: audio))
+            audio.connectCardSkin = .classic
 
             let session = FreeBudsSession(model: FreeBudsModel(deviceName: "HUAWEI FreeBuds Pro 5")!, send: { _ in }, after: { _, _ in })
             feed(session, phone: 9)
             link.enabled = true; link.ownAddress = BluetoothAddress(bytes: [1, 2, 3, 4, 5, 6]); link.state = session.state; link.status = .ready
             audio.battery = BatteryReading(session.state.battery!, deviceName: "HUAWEI FreeBuds Pro 5")
             audio.headphoneProfile = .busyElsewhere
-            try snapshot("panel-ready-\(l)", size: nil, settle: 0.5, PopoverView(audio: audio, showsGestures: true))
+            try snapshot("panel-ready-\(l)", size: nil, settle: 0.5, PopoverView(audio: audio))
+            try snapshot("set-headset-\(l)", size: NSSize(width: 500, height: 680), dark: dark, settle: 1, HeadsetSettings(headset: link))
             link.status = .needsPermission
-            try snapshot("panel-permission-\(l)", size: nil, dark: true, settle: 0.5, PopoverView(audio: audio))
             link.enabled = false
         }
     }

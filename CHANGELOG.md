@@ -2,15 +2,21 @@
 
 ## v0.0.9 — 🔗 直连 FreeBuds（原型）/ FreeBuds direct link (prototype)
 
-新增设置项「直连 FreeBuds」（`UserDefaults` 键 `freeBudsDirectLink`，默认关）。打开后走耳机自己的蓝牙数据通道读取信息，**只读**，不修改耳机设置；首次打开会请求蓝牙权限。
+设置里新增「直连 FreeBuds」（`UserDefaults` 键 `freeBudsDirectLink`，默认关）。打开后走耳机自己的蓝牙数据通道读取信息，**只读**，不修改耳机设置；首次打开会请求蓝牙权限。
 New setting “FreeBuds direct link” (`UserDefaults` key `freeBudsDirectLink`, off by default). It reads from the headset over its own Bluetooth data channel. **Read-only**; asks for Bluetooth permission when first switched on.
 
 - 🔋 **精确电量**：左耳 / 右耳 / 充电盒分别显示，充电中带闪电标记；面板新增电量条，连接卡片显示三个圆环。
   **Exact battery** for left / right / case, with a bolt while charging: a strip in the panel and three rings on the connect card.
 - 📦 **开盖提示**：连上时两只耳机还在盒里，卡片显示「已开盖 · 取出即可使用」。30 秒内再次开盖也会弹出。
   **Lid-open prompt**: if both buds are still in the case when they connect, the card says “Case open · ready to use”. Lifting the lid again within 30 s shows it again.
-- 👆 **手势提示**：读取耳机当前的手势设置，在连接卡片底部显示一行，面板里可展开完整列表。
-  **Gesture hints**: the gestures as currently set on the headset — one line on the connect card, the full list in the panel.
+- 🎬 **开盖动画重做**：盒盖沿后侧铰链向后翻开、露出内侧，始终与底座相连，耳机从盒中升起。
+  **Lid animation redrawn**: the lid tips back on its rear hinge and shows its inside, attached to the case throughout, as the buds rise out.
+- 🎄 **卡片皮肤**：连接卡片可以换肤，先提供「经典白」和「圣诞」（雪顶盒盖、毛衣图案、盒内彩灯、戴圣诞帽的耳机、飘雪）。在设置 → 开盖卡片里点选，点了就播放一次（`UserDefaults` 键 `connectCardSkin`）。
+  **Card skins**: the connect card can change its look — Classic and Christmas (snowy lid, knitted pattern, fairy lights, buds in Santa hats, falling snow) to start with. Pick one in Settings → Connect Card and it plays right away (`UserDefaults` key `connectCardSkin`).
+- ⚙️ **独立设置窗口**：面板只留常看的状态和「禁用蓝牙麦克风」，其余开关、手势说明、语言和关于都移到「设置…」。
+  **Settings window**: the panel keeps the live status and “Disable Bluetooth Mic”; every other switch, the gesture list, language and About moved to “Settings…”.
+- 👆 **手势提示**：读取耳机当前的手势设置，在连接卡片底部显示一行，完整列表在设置窗口里。
+  **Gesture hints**: the gestures as currently set on the headset — one line on the connect card, the full list in the settings window.
 - 💬 **降噪反馈**：在耳机上切换降噪 / 透传 / 关闭时，屏幕顶部弹出胶囊确认。
   **Noise-control feedback**: a pill confirms switching between noise cancellation, awareness and off on the buds.
 - 📱 **双连接**：面板显示耳机同时连着的另一台设备。耳机掉到通话音质、而它报告是另一台设备在使用时，不再报琥珀色警告。

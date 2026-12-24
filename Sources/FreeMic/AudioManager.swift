@@ -112,6 +112,12 @@ final class AudioManager: ObservableObject {
         didSet { UserDefaults.standard.set(connectCardEnabled, forKey: Self.connectCardKey) }
     }
     private static let connectCardKey = "connectCardOnConnect"
+
+    /// Setting: the connect card's look. Persisted.
+    @Published var connectCardSkin: CardSkin {
+        didSet { UserDefaults.standard.set(connectCardSkin.rawValue, forKey: Self.connectCardSkinKey) }
+    }
+    private static let connectCardSkinKey = "connectCardSkin"
     /// Created lazily on the first connect, so launch stays cheap.
     private lazy var connectCard = ConnectCardController()
     /// The Bluetooth output seen on the last refresh (nil = not Bluetooth), so
@@ -156,6 +162,7 @@ final class AudioManager: ObservableObject {
             defaults.set(true, forKey: Self.connectCardKey)    // default ON
         }
         connectCardEnabled = defaults.bool(forKey: Self.connectCardKey)
+        connectCardSkin = defaults.string(forKey: Self.connectCardSkinKey).flatMap(CardSkin.init) ?? .classic
 
         headset.onChange = { [weak self] old in self?.headsetChanged(from: old) }
         refresh()
@@ -243,7 +250,7 @@ final class AudioManager: ObservableObject {
         // an open case are no glitch, though: someone just lifted the lid.
         if connectCardWasSkipped, new.battery?.lidIsOpen == true {
             connectCardWasSkipped = false
-            connectCard.show(deviceName: outputName, battery: battery, force: true)
+            connectCard.show(deviceName: outputName, battery: battery, skin: connectCardSkin, force: true)
         }
         updateConnectCardDetails()
 
@@ -277,24 +284,25 @@ final class AudioManager: ObservableObject {
         connectCardWasSkipped = false
         if let name = current {
             guard didInitialRefresh, connectCardEnabled else { return }
-            connectCardWasSkipped = !connectCard.show(deviceName: name, battery: BatteryReading())
+            connectCardWasSkipped = !connectCard.show(deviceName: name, battery: BatteryReading(), skin: connectCardSkin)
         } else {
             connectCard.dismiss()
         }
     }
 
-    /// Replays the connect card on demand (panel header, `--demo-card`). Uses
+    /// Replays the connect card on demand (panel header, settings, `--demo-card`). Uses
     /// the live headphone when there is one, else a sample FreeBuds reading.
     func previewConnectCard() {
         if outputIsBluetooth {
-            connectCard.show(deviceName: outputName, battery: battery, loaded: !battery.isEmpty, force: true)
+            connectCard.show(deviceName: outputName, battery: battery, skin: connectCardSkin,
+                             loaded: !battery.isEmpty, force: true)
             updateConnectCardDetails()
             refreshBattery()
         } else {
             let name = "HUAWEI FreeBuds Pro 3"
             let demo = BatteryReading(single: nil, left: 86, right: 79, caseLevel: 52, form: .earbuds,
                                       charging: [.chargingCase])
-            connectCard.show(deviceName: name, battery: demo, force: true)
+            connectCard.show(deviceName: name, battery: demo, skin: connectCardSkin, force: true)
             connectCard.update(budsInCase: true, gestureHint: [GestureSetting].cardHintSample, for: name)
         }
     }

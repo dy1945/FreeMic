@@ -7,7 +7,6 @@ struct PopoverView: View {
     @ObservedObject var audio: AudioManager
     @ObservedObject var headset: HeadsetLink
     @ObservedObject private var loc = Localization.shared
-    @State private var showsGestures = false
 
     /// Soft mint accent — the "fresh" look.
     private let accent = Color(red: 0.18, green: 0.78, blue: 0.66)
@@ -64,7 +63,7 @@ struct PopoverView: View {
 
             Divider().padding(.vertical, 12)
 
-            settingsSection
+            quickSetting
 
             Divider().padding(.vertical, 12)
 
@@ -138,29 +137,7 @@ struct PopoverView: View {
             }
             ForEach(headset.otherHosts, id: \.address) { host in
                 detailRow(loc.t("双连接", "Also connected"),
-                          hostName(host) + " · " + (host.isInUse ? loc.t("正在使用", "in use") : loc.t("已连接", "idle")))
-            }
-            if !headset.state.gestures.isEmpty {
-                Button { showsGestures.toggle() } label: {
-                    HStack(spacing: 4) {
-                        Text(loc.t("手势", "Gestures"))
-                        Spacer()
-                        Image(systemName: showsGestures ? "chevron.up" : "chevron.down")
-                            .font(.system(size: 9, weight: .semibold))
-                    }
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-
-                if showsGestures {
-                    ForEach(headset.state.gestures, id: \.gesture) { setting in
-                        detailRow(setting.gesture.title, setting.actionTitles.joined(separator: "\n")
-                            + (setting.isFactoryDefault ? loc.t(" · 默认", " · default") : ""))
-                            .padding(.leading, 8)
-                    }
-                }
+                          host.title + " · " + (host.isInUse ? loc.t("正在使用", "in use") : loc.t("已连接", "idle")))
             }
         }
     }
@@ -176,77 +153,13 @@ struct PopoverView: View {
         .font(.system(size: 11))
     }
 
-    private func hostName(_ host: FreeBudsHost) -> String {
-        host.name.isEmpty ? loc.t("另一台设备", "Another device") : host.name
-    }
+    // MARK: - Quick setting
 
-    /// The link's switch, with a caption saying what it does or what it's waiting for.
-    private var headsetLinkSetting: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            settingRow(loc.t("直连 FreeBuds", "FreeBuds direct link"), isOn: $headset.enabled)
-            HStack(spacing: 6) {
-                Text(headsetLinkCaption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-                if headset.status == .needsPermission {
-                    Button(loc.t("去开启", "Open Settings")) { openBluetoothPrivacySettings() }
-                } else if headset.enabled {
-                    Button(loc.t("复制诊断", "Copy report")) { headset.copyReport() }
-                        .help(loc.t("复制耳机发来的原始数据，不含已配对设备的名称和地址",
-                                    "Copies what the headset sent, without paired devices' names or addresses"))
-                }
-            }
-            .buttonStyle(.link)
-            .font(.system(size: 10))
-        }
-    }
-
-    private var headsetLinkCaption: String {
-        guard headset.enabled else {
-            return loc.t("精确电量、降噪、手势；只读取，需要蓝牙权限",
-                         "Exact battery, noise control and gestures. Read-only; needs Bluetooth permission")
-        }
-        switch headset.status {
-        case .off: return loc.t("连接华为耳机后自动启用", "Starts when a Huawei headset is connected")
-        case .needsPermission: return loc.t("需要蓝牙权限", "Needs Bluetooth permission")
-        case .connecting: return loc.t("正在连接耳机…", "Connecting to the headset…")
-        case .ready: return loc.t("已连接", "Connected")
-        }
-    }
-
-    private func openBluetoothPrivacySettings() {
-        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Bluetooth")
-        else { return }
-        NSWorkspace.shared.open(url)
-    }
-
-    // MARK: - Settings
-
-    private var settingsSection: some View {
+    /// The one switch worth having at hand; the rest are in the settings window.
+    private var quickSetting: some View {
         VStack(alignment: .leading, spacing: 10) {
-            sectionTitle(loc.t("设置", "Settings"))
-
             settingRow(loc.t("禁用蓝牙麦克风", "Disable Bluetooth Mic"),
                        isOn: $audio.lockBuiltInMic)
-
-            // Lock subsumes auto-revert: when it's on, show this switch forced
-            // on and disabled, so the linkage reads visually — no extra text.
-            settingRow(loc.t("会议结束后切回内置麦", "Revert to built-in after calls"),
-                       isOn: audio.lockBuiltInMic ? .constant(true) : $audio.autoRevertEnabled,
-                       disabled: audio.lockBuiltInMic)
-
-            settingRow(loc.t("音质降级（HFP）时通知我", "Notify when audio degrades (HFP)"),
-                       isOn: $audio.hfpNotifyEnabled)
-
-            settingRow(loc.t("连接耳机时弹出动画卡片", "Show card when headphones connect"),
-                       isOn: $audio.connectCardEnabled)
-
-            if headset.isSupported || headset.enabled {
-                headsetLinkSetting
-            }
-
-            languageRow
 
             if audio.autoRevertNotice {
                 HStack(spacing: 5) {
@@ -260,44 +173,20 @@ struct PopoverView: View {
                 .transition(.opacity)
             }
         }
-        .animation(.easeInOut(duration: 0.2), value: audio.lockBuiltInMic)
         .animation(.easeInOut(duration: 0.2), value: audio.autoRevertNotice)
     }
 
-    /// A settings row with the label on the left and the switch right-aligned,
-    /// so every toggle lines up on the same edge.
-    private func settingRow(_ title: String, isOn: Binding<Bool>, disabled: Bool = false) -> some View {
+    private func settingRow(_ title: String, isOn: Binding<Bool>) -> some View {
         HStack(spacing: 8) {
             Text(title)
                 .font(.system(size: 12))
                 .foregroundStyle(.primary)
-                .opacity(disabled ? 0.4 : 1)
             Spacer(minLength: 8)
-            Toggle("", isOn: isOn)
+            Toggle(title, isOn: isOn)
                 .labelsHidden()
                 .toggleStyle(.switch)
                 .tint(accent)
                 .controlSize(.small)
-                .disabled(disabled)
-        }
-    }
-
-    private var languageRow: some View {
-        HStack(spacing: 8) {
-            Text(loc.t("语言", "Language"))
-                .font(.system(size: 12))
-                .foregroundStyle(.primary)
-            Spacer(minLength: 8)
-            Picker("", selection: $loc.language) {
-                Text(loc.t("跟随系统", "System")).tag(AppLanguage.system)
-                Text("中文").tag(AppLanguage.zh)
-                Text("English").tag(AppLanguage.en)
-            }
-            .labelsHidden()
-            .pickerStyle(.menu)
-            .controlSize(.small)
-            .tint(accent)
-            .fixedSize()
         }
     }
 
@@ -347,7 +236,7 @@ struct PopoverView: View {
         case .a2dp: return loc.t("A2DP · 高音质输出", "A2DP · High-quality output")
         case .hfp: return loc.t("HFP · 通话模式（音质降级）", "HFP · Call mode (degraded)")
         case .busyElsewhere:
-            let name = headset.otherHostInUse.map(hostName) ?? loc.t("另一台设备", "Another device")
+            let name = headset.otherHostInUse?.title ?? loc.t("另一台设备", "Another device")
             return String(format: loc.t("%@ 正在使用耳机", "In use by %@"), name)
         case .notBluetooth: return loc.t("已连接 · 正在输出", "Connected · Output")
         }
@@ -525,16 +414,12 @@ struct PopoverView: View {
 
             Spacer()
 
-            Button { showAbout() } label: {
-                HStack(spacing: 3) {
-                    Image(systemName: "info.circle")
-                    Text("FreeMic \(appVersion)")
-                }
-                .font(.system(size: 10))
-                .foregroundStyle(.tertiary)
+            Button { SettingsWindow.shared.show(audio: audio) } label: {
+                Label(loc.t("设置…", "Settings…"), systemImage: "gearshape")
+                    .font(.system(size: 12))
             }
             .buttonStyle(.plain)
-            .help(loc.t("关于", "About"))
+            .foregroundStyle(.secondary)
 
             Spacer()
 
@@ -543,29 +428,6 @@ struct PopoverView: View {
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
         }
-    }
-
-    /// App version from the bundle, e.g. "v0.0.3".
-    private var appVersion: String {
-        let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—"
-        return "v\(v)"
-    }
-
-    /// Opens the standard macOS About panel with the app icon, version, and a
-    /// short description (localized).
-    private func showAbout() {
-        NSApp.activate(ignoringOtherApps: true)
-        let body = loc.isEnglish
-            ? "Menu-bar microphone / Bluetooth switcher.\nKeeps your headset in high-quality A2DP audio by keeping the mic on the built-in input.\n\nhttps://github.com/dy1945/FreeMic"
-            : "菜单栏麦克风 / 蓝牙耳机切换工具。\n把麦克风留在内置输入，让耳机始终保持 A2DP 高音质。\n\nhttps://github.com/dy1945/FreeMic"
-        let credits = NSAttributedString(string: body, attributes: [
-            .font: NSFont.systemFont(ofSize: 11),
-            .foregroundColor: NSColor.secondaryLabelColor,
-        ])
-        NSApp.orderFrontStandardAboutPanel(options: [
-            .credits: credits,
-            .applicationName: "FreeMic",
-        ])
     }
 
     // MARK: - Helpers

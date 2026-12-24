@@ -22,13 +22,14 @@ FreeMic's idea is simple: **keep the mic input on the built-in microphone so the
 - 🎧 Shows the current **Bluetooth headphones** used for output, with connection status (green dot = connected)
 - 🎙 Lists every **input device** (built-in mic / Bluetooth headset mic / external), click to switch; the active one is checked
 - 🔒 **Disable Bluetooth Mic**: once on, **any time** the input becomes a Bluetooth mic it's **immediately** pulled back to the built-in mic — eliminating HFP at the source so the headset always stays in high-quality A2DP. Stronger than auto-revert (proactive and instant, doesn't wait for the call to end). While on, other input rows are **greyed out and locked** and it takes over the auto-revert toggle (off by default, opt-in)
-- 🤖 **Auto-revert after calls**: when the Bluetooth headset mic is released (video meeting / call ends), the input automatically switches back to the built-in mic, returning the headset to high-quality A2DP — **app-agnostic**, works with any conferencing app or system call (on by default, can be turned off in the panel)
+- 🤖 **Auto-revert after calls**: when the Bluetooth headset mic is released (video meeting / call ends), the input automatically switches back to the built-in mic, returning the headset to high-quality A2DP — **app-agnostic**, works with any conferencing app or system call (on by default, can be turned off in Settings)
 - 🚦 **A2DP / HFP awareness**: see at a glance whether the headset is in **A2DP high-quality** or **HFP call mode** (degraded) — the header status line plus the menu-bar glyph (green = A2DP, amber = HFP). Detection combines the CoreAudio output sample rate (telephony rates mean call mode) with the Bluetooth mic's running state, so one signal covers the other
 - 🔍 **Offender attribution**: when an app opens the Bluetooth mic *directly* — bypassing the default-input lock, as some meeting / voice apps do — an amber banner **names the culprit** (via the macOS 12+ AudioProcessObject API), optionally as a system notification (on by default; the permission prompt only appears on the first real event). A "last mic grab" note stays behind afterwards so you can settle the score later
-- 🎉 **Connect card (à la FreeBuds lid-open pop-up)**: the moment a Bluetooth headphone connects, a black card grows out of the notch: the charging case flips open, both buds pop out and hover, and the Left / Right / Case battery rings sweep up with counting numbers. Hover pauses it, a click dismisses it, and it shrinks back into the notch after ~6s. Over-ear headphones get a headphones glyph instead; devices that only report one combined level (most FreeBuds) show a single ring. Click the headphone icon at the top-left of the panel to replay it anytime (on by default, can be turned off in the panel)
-- 🔗 **FreeBuds direct link (prototype)**: talks to the headset over its own Bluetooth data channel to read exact left / right / case battery and charging state, noise-control mode, gesture settings, and the other device it's connected to. Opening the lid shows "Case open" on the card with a line of gesture hints; switching noise control on the buds pops up a confirmation at the top of the screen. **Read-only** — it never changes a headset setting. Off by default; switch it on in the panel, which asks for Bluetooth permission the first time. For Huawei headsets with FreeBuds / FreeClip / FreeLace in their name
+- 🎉 **Connect card (à la FreeBuds lid-open pop-up)**: the moment a Bluetooth headphone connects, a black card grows out of the notch: the charging case flips open, both buds pop out and hover, and the Left / Right / Case battery rings sweep up with counting numbers. Hover pauses it, a click dismisses it, and it shrinks back into the notch after ~6s. Over-ear headphones get a headphones glyph instead; devices that only report one combined level (most FreeBuds) show a single ring. Click the headphone icon at the top-left of the panel to replay it anytime (on by default, can be turned off in Settings)
+- 🎄 **Card skins**: change the card's look in Settings → Connect Card; Classic and Christmas so far
+- 🔗 **FreeBuds direct link (prototype)**: talks to the headset over its own Bluetooth data channel to read exact left / right / case battery and charging state, noise-control mode, gesture settings, and the other device it's connected to. Opening the lid shows "Case open" on the card with a line of gesture hints; switching noise control on the buds pops up a confirmation at the top of the screen. **Read-only** — it never changes a headset setting. Off by default; switch it on in Settings → Headset & Gestures, which asks for Bluetooth permission the first time. For Huawei headsets with FreeBuds / FreeClip / FreeLace in their name
 - 🏝️ **Dynamic Island volume HUD**: when you change the volume, a pill drops from the top of the screen (notch / Dynamic Island area) showing the current **output device name** and volume (**progress bar + percentage**), auto-dismissing after ~1.6s. A single reused window, event-driven, intentionally lightweight
-- 🌐 **中文 / English UI**: follows the system language by default, switchable on the fly via "语言 / Language" in the panel
+- 🌐 **中文 / English UI**: follows the system language by default, switchable on the fly via "语言 / Language" in Settings
 - 🔄 **Auto-refresh** when devices are plugged/unplugged or the system switches devices (CoreAudio listeners, no manual refresh needed)
 - 🪶 Lives in the menu bar with no Dock icon (`LSUIElement`); pure system APIs, zero third-party dependencies
 - 🥚 **Easter egg**: global hotkeys to play with the Mac keyboard backlight, with a little pill at the top and no permissions required — `Control + K` toggles on/off (always turns on at minimum brightness), `Control + Option + =` (the "+" key) brightens and `Control + Option + -` dims (20% per step; the =/- keys steer clear of Magnet's ⌃⌥ + arrows)
@@ -70,6 +71,8 @@ Drag `FreeMic.app` into `System Settings → General → Login Items`.
 | `Sources/FreeMic/CoreAudioHelpers.swift` | Typed wrappers over the CoreAudio HAL property API |
 | `Sources/FreeMic/PopoverView.swift` | The fresh-styled panel UI |
 | `Sources/FreeMic/VolumeHUD.swift` | Dynamic-Island-style volume HUD (`NSPanel` + SwiftUI) |
+| `Sources/FreeMic/SettingsView.swift` | Settings window (General / Headset & Gestures / Connect Card) |
+| `Sources/FreeMic/CardSkin.swift` | Card skins: colours and artwork; add skins here |
 | `Sources/FreeMic/ConnectCard.swift` | Headphone connect card (case opens, buds pop out, battery rings) |
 | `Sources/FreeMic/Localization.swift` | Lightweight in-code 中文 / English string table |
 | `Sources/FreeMic/HeadsetLink.swift` | Direct link to Huawei headsets: when to connect, retries, state, diagnostics report |
@@ -94,14 +97,14 @@ It doesn't identify specific apps (fragile and requires per-app adaptation); it 
 2. On a `true → false` transition (the mic was just released), it **debounces 1.8s** and re-checks, to ride out HFP→A2DP teardown jitter and brief mid-meeting mutes.
 3. It only reverts when the **default input is still a Bluetooth device**, that device is **genuinely idle**, and a **built-in mic exists**.
 
-So it's **conferencing-app-agnostic** — works with any app that grabs the headset mic; the whole path only reads CoreAudio properties, so it likewise **needs no permission**. It's **on by default** and can be toggled off in the panel (persisted in `UserDefaults`, key `autoRevertToBuiltInMic`).
+So it's **conferencing-app-agnostic** — works with any app that grabs the headset mic; the whole path only reads CoreAudio properties, so it likewise **needs no permission**. It's **on by default** and can be toggled off in Settings (persisted in `UserDefaults`, key `autoRevertToBuiltInMic`).
 
 ### Limits of the FreeBuds direct link
 
 - The protocol is undocumented and reverse-engineered by the community, so a firmware update may break it. When it can't be read, battery falls back to what macOS reports.
 - It only works while the headset is **already connected to this Mac and is the current output**. FreeMic never connects the headset itself, so it can't pull it away from your phone.
 - Play / pause and track gestures reach the Mac as media keys, not over the data channel, so there's no feedback for them. Volume gestures are covered by the volume HUD.
-- If something's off, click "Copy report" in the panel. It contains the raw data the headset sent, without the names or addresses of paired devices.
+- If something's off, copy the diagnostics from Settings → Headset & Gestures. They contain the raw data the headset sent, without the names or addresses of paired devices.
 
 Protocol knowledge comes from [OpenFreebuds](https://github.com/melianmiko/OpenFreebuds); FreeMic is an independent implementation and uses none of its code.
 

@@ -29,7 +29,8 @@ final class ConnectCardController {
     /// in when `update(battery:for:)` delivers the reading. Returns false if it
     /// was skipped for having played moments ago.
     @discardableResult
-    func show(deviceName: String, battery: BatteryReading, loaded: Bool = false, force: Bool = false) -> Bool {
+    func show(deviceName: String, battery: BatteryReading, skin: CardSkin,
+              loaded: Bool = false, force: Bool = false) -> Bool {
         if !force, let last = lastShown, last.name == deviceName,
            Date().timeIntervalSince(last.at) < Self.cooldown { return false }
         lastShown = (deviceName, Date())
@@ -53,6 +54,7 @@ final class ConnectCardController {
             model.ringsOn = false
             model.deviceName = deviceName
             model.form = form
+            model.skin = skin
             model.battery = battery
             model.batteryLoaded = loaded || !battery.isEmpty
             model.budsInCase = false
@@ -187,6 +189,7 @@ final class ConnectCardModel: ObservableObject {
 
     @Published var deviceName = ""
     @Published var form: BatteryReading.Form = .unknown
+    @Published var skin: CardSkin = .classic
     @Published var battery = BatteryReading()
     @Published var batteryLoaded = false
     /// Connected but still in the case, i.e. the lid was just opened.
@@ -200,8 +203,6 @@ final class ConnectCardModel: ObservableObject {
 }
 
 // MARK: - Card
-
-private let cardAccent = Color(red: 0.18, green: 0.78, blue: 0.66)
 
 struct ConnectCardView: View {
     @ObservedObject var model: ConnectCardModel
@@ -248,7 +249,12 @@ struct ConnectCardView: View {
                        value: expanded)
             // Top-aligned so the growing clip uncovers the content downward.
             .frame(width: width, height: height, alignment: .top)
-            .background(shape.fill(.black))
+            .background {
+                ZStack {
+                    shape.fill(.black)
+                    if expanded { model.skin.backdrop(isMoving: !model.reduceMotion) }
+                }
+            }
             .clipShape(shape)
         .shadow(color: .black.opacity(expanded ? 0.4 : 0), radius: 14, x: 0, y: 6)
         .opacity(model.phase == .hidden ? 0 : 1)
@@ -369,7 +375,7 @@ struct ConnectCardView: View {
             HStack(spacing: 16) {
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                     BatteryRing(level: item.level, label: item.label, isCharging: item.isCharging,
-                                armed: model.ringsOn, delay: Double(index) * 0.12)
+                                accent: model.skin.accent, armed: model.ringsOn, delay: Double(index) * 0.12)
                 }
             }
         }
@@ -381,6 +387,7 @@ private struct BatteryRing: View {
     let level: Int
     let label: String
     let isCharging: Bool
+    let accent: Color
     let armed: Bool
     let delay: Double
 
@@ -390,7 +397,7 @@ private struct BatteryRing: View {
         switch level {
         case ..<20: return .red
         case ..<40: return .orange
-        default:    return cardAccent
+        default:    return accent
         }
     }
 
@@ -449,10 +456,11 @@ private struct CountingPercent: AnimatableModifier {
 
 /// Soft accent halo that blooms behind the product once it's revealed.
 private struct Glow: View {
+    let color: Color
     let on: Bool
     var body: some View {
         Circle()
-            .fill(RadialGradient(colors: [cardAccent.opacity(0.32), .clear],
+            .fill(RadialGradient(colors: [color.opacity(0.32), .clear],
                                  center: .center, startRadius: 2, endRadius: 62))
             .scaleEffect(on ? 1 : 0.5)
             .opacity(on ? 1 : 0)
@@ -460,21 +468,18 @@ private struct Glow: View {
     }
 }
 
-private let porcelain = LinearGradient(colors: [.white, Color(white: 0.80)],
-                                       startPoint: .topLeading, endPoint: .bottomTrailing)
-
 /// Pebble-shaped charging case, seen from the front: the lid tips back on its
 /// hinge and two stem buds rise out. Draw order does the masking — lid behind,
 /// buds in the middle, case body in front.
-private struct EarbudsCaseArt: View {
+struct EarbudsCaseArt: View {
     @ObservedObject var model: ConnectCardModel
 
     var body: some View {
         ZStack {
-            Glow(on: model.budsOut)
+            Glow(color: model.skin.accent, on: model.budsOut)
 
             // The hinge is its bottom edge, on the case's top edge (y = 3).
-            HingedLid(openness: model.lidOpen ? 1 : 0)
+            HingedLid(skin: model.skin, openness: model.lidOpen ? 1 : 0, isTwinkling: model.floating)
                 .animation(.spring(response: 0.5, dampingFraction: 0.68), value: model.lidOpen)
                 .offset(y: 3 - HingedLid.size.height / 2)
 
@@ -491,25 +496,24 @@ private struct EarbudsCaseArt: View {
                                            bottomTrailingRadius: 30, topTrailingRadius: 0,
                                            style: .continuous)
         return ZStack(alignment: .top) {
-            shape.fill(porcelain)
-            // The seam while closed, the lit front rim once open.
-            Rectangle()
-                .fill(Color(white: model.lidOpen ? 1 : 0.6))
-                .frame(height: 1)
+            shape.fill(model.skin.shell)
+            model.skin.caseArt
+            model.skin.caseEdge(isOpen: model.lidOpen)
                 .animation(.easeOut(duration: 0.3), value: model.lidOpen)
             // A tiny status LED, like the real thing.
             Circle()
                 .fill(model.budsOut ? Color.green : Color(white: 0.7))
                 .frame(width: 4, height: 4)
-                .padding(.top, 16)
+                .padding(.top, model.skin.lightInset)
                 .animation(.easeOut(duration: 0.3), value: model.budsOut)
         }
-        .frame(width: HingedLid.size.width, height: 54)
+        .frame(width: HingedLid.size.width, height: 54, alignment: .top)
+        .clipShape(shape)
         .shadow(color: .black.opacity(0.35), radius: 6, x: 0, y: 4)
     }
 
     private func bud(mirrored: Bool, x: CGFloat, tilt: Double, delay: Double) -> some View {
-        StemBud()
+        StemBud(skin: model.skin)
             .scaleEffect(x: mirrored ? -1 : 1, y: 1)
             .rotationEffect(.degrees(model.budsOut ? tilt : 0))
             // Even at their highest the stems end inside the case.
@@ -528,8 +532,10 @@ private struct EarbudsCaseArt: View {
 /// the opening angle onto the front view: as the lid tips back, its outside
 /// shrinks away and its inside comes into view, joined to the case throughout.
 private struct HingedLid: View, Animatable {
+    let skin: CardSkin
     /// 0 is closed, 1 open.
     var openness: Double
+    let isTwinkling: Bool
 
     var animatableData: Double {
         get { openness }
@@ -547,14 +553,17 @@ private struct HingedLid: View, Animatable {
 
         ZStack(alignment: .bottom) {
             outline(radius: 30)
-                .fill(porcelain)
+                .fill(skin.shell)
+                .overlay(alignment: .top) { skin.lidArt }
+                .clipShape(outline(radius: 30))
                 .frame(height: inside * Self.openHeight + outside * Self.closedHeight)
 
             ZStack {
-                outline(radius: 27).fill(porcelain)
+                outline(radius: 27).fill(skin.shell)
                 outline(radius: 23)
-                    .fill(LinearGradient(colors: [Color(white: 0.56), Color(white: 0.3)],
-                                         startPoint: .top, endPoint: .bottom))
+                    .fill(skin.lidLining)
+                    .overlay { skin.lidLiningArt(isTwinkling: isTwinkling) }
+                    .clipShape(outline(radius: 23))
                     .padding([.top, .horizontal], 4)
             }
             .frame(height: Self.openHeight)
@@ -563,7 +572,7 @@ private struct HingedLid: View, Animatable {
             // The case's opening, seen from slightly above. Its front half is
             // hidden by the case body.
             Ellipse()
-                .fill(Color(white: 0.17))
+                .fill(skin.opening)
                 .frame(width: Self.size.width - 4, height: 10 * inside)
                 .offset(y: 5 * inside)
         }
@@ -579,10 +588,14 @@ private struct HingedLid: View, Animatable {
 
 /// A FreeBuds-style stem earbud (left bud; mirror it for the right one).
 private struct StemBud: View {
+    let skin: CardSkin
+
     var body: some View {
         ZStack(alignment: .topLeading) {
             Capsule()
                 .fill(porcelain)
+                .overlay { skin.stemArt }
+                .clipShape(Capsule())
                 .frame(width: 9, height: 30)
                 .offset(x: 11, y: 16)
             Circle()
@@ -602,6 +615,7 @@ private struct StemBud: View {
                 .fill(Color(white: 0.55))
                 .frame(width: 5, height: 5)
                 .offset(x: 13, y: 40)
+            skin.budTopper
         }
         .frame(width: 24, height: 48, alignment: .topLeading)
         .shadow(color: .black.opacity(0.3), radius: 3, x: 0, y: 2)
@@ -614,10 +628,10 @@ private struct HeadphonesArt: View {
 
     var body: some View {
         ZStack {
-            Glow(on: model.budsOut)
+            Glow(color: model.skin.accent, on: model.budsOut)
             Image(systemName: "headphones")
                 .font(.system(size: 62, weight: .light))
-                .foregroundStyle(porcelain)
+                .foregroundStyle(model.skin.shell)
                 .shadow(color: .black.opacity(0.35), radius: 5, x: 0, y: 3)
                 .scaleEffect(model.budsOut ? 1 : 0.55)
                 .rotationEffect(.degrees(model.budsOut ? 0 : -14))
