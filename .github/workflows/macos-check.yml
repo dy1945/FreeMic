@@ -5,6 +5,9 @@ on:
     branches: [claude/busy-fermat-dlo1gq]
 permissions:
   contents: read
+concurrency:
+  group: macos-check
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: macos-15
