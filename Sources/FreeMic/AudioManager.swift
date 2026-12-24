@@ -118,6 +118,8 @@ final class AudioManager: ObservableObject {
     /// only a real connect transition plays the card — never the launch state.
     private var lastBluetoothOutput: String?
     private var didInitialRefresh = false
+    /// The card sat out the latest connect because it had just played.
+    private var connectCardWasSkipped = false
 
     /// Nominal-sample-rate listener bound to the current output device — fires
     /// when a Bluetooth headset flips between A2DP (44.1/48kHz) and HFP (8/16kHz).
@@ -237,6 +239,12 @@ final class AudioManager: ObservableObject {
             battery = reading
             connectCard.update(battery: reading, for: outputName)
         }
+        // The card ignores quick reconnects, since Bluetooth links flap. Buds in
+        // an open case are no glitch, though: someone just lifted the lid.
+        if connectCardWasSkipped, new.battery?.lidIsOpen == true {
+            connectCardWasSkipped = false
+            connectCard.show(deviceName: outputName, battery: battery, force: true)
+        }
         updateConnectCardDetails()
 
         // Confirm a switch made on the buds. Not the first reading, and not the
@@ -266,9 +274,10 @@ final class AudioManager: ObservableObject {
             didInitialRefresh = true
         }
         guard current != lastBluetoothOutput else { return }
+        connectCardWasSkipped = false
         if let name = current {
             guard didInitialRefresh, connectCardEnabled else { return }
-            connectCard.show(deviceName: name, battery: BatteryReading())
+            connectCardWasSkipped = !connectCard.show(deviceName: name, battery: BatteryReading())
         } else {
             connectCard.dismiss()
         }
@@ -282,8 +291,11 @@ final class AudioManager: ObservableObject {
             updateConnectCardDetails()
             refreshBattery()
         } else {
-            let demo = BatteryReading(single: nil, left: 86, right: 79, caseLevel: 52, form: .earbuds)
-            connectCard.show(deviceName: "HUAWEI FreeBuds Pro 3", battery: demo, force: true)
+            let name = "HUAWEI FreeBuds Pro 3"
+            let demo = BatteryReading(single: nil, left: 86, right: 79, caseLevel: 52, form: .earbuds,
+                                      charging: [.chargingCase])
+            connectCard.show(deviceName: name, battery: demo, force: true)
+            connectCard.update(budsInCase: true, gestureHint: [GestureSetting].cardHintSample, for: name)
         }
     }
 

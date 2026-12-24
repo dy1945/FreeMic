@@ -26,10 +26,12 @@ final class ConnectCardController {
     var isShowing: Bool { panel?.isVisible == true }
 
     /// Plays the full connect animation. `battery` may be empty — the rings fill
-    /// in when `update(battery:for:)` delivers the reading.
-    func show(deviceName: String, battery: BatteryReading, loaded: Bool = false, force: Bool = false) {
+    /// in when `update(battery:for:)` delivers the reading. Returns false if it
+    /// was skipped for having played moments ago.
+    @discardableResult
+    func show(deviceName: String, battery: BatteryReading, loaded: Bool = false, force: Bool = false) -> Bool {
         if !force, let last = lastShown, last.name == deviceName,
-           Date().timeIntervalSince(last.at) < Self.cooldown { return }
+           Date().timeIntervalSince(last.at) < Self.cooldown { return false }
         lastShown = (deviceName, Date())
 
         cancelTimeline()
@@ -70,6 +72,7 @@ final class ConnectCardController {
         step(0.95) { $0.ringsOn = true }
         step(1.60) { if !$0.reduceMotion { $0.floating = true } }
         scheduleHide(after: 0.22 + Self.holdDuration)
+        return true
     }
 
     /// Feeds a fresh battery reading into a card that's on screen for `name`.

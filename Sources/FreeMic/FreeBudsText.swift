@@ -84,6 +84,16 @@ extension Array where Element == GestureSetting {
             .compactMap { wanted in first { $0.gesture == wanted } }
             .filter { !($0.left ?? .off == .off && $0.right ?? .off == .off) }
         guard !useful.isEmpty else { return nil }
-        return useful.prefix(2).map { $0.gesture.title + " " + $0.actionTitle }.joined(separator: "   ")
+        return Self.cardHint(useful.prefix(2).map { ($0.gesture, $0.actionTitle) })
+    }
+
+    /// For previewing the card without a headset.
+    static var cardHintSample: String {
+        cardHint([(.pinchHold, GestureSetting.Action.noiseControl.title),
+                  (.swipe, GestureSetting.Action.volume.title)])
+    }
+
+    private static func cardHint(_ parts: [(gesture: GestureSetting.Gesture, action: String)]) -> String {
+        parts.map { $0.gesture.title + " " + $0.action }.joined(separator: "   ")
     }
 }
