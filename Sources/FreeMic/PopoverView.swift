@@ -138,9 +138,7 @@ struct PopoverView: View {
             }
             ForEach(headset.otherHosts, id: \.address) { host in
                 detailRow(loc.t("双连接", "Also connected"),
-                          hostName(host) + " · " + (host.isInUse
-                              ? loc.t("正在使用耳机", "using the headset")
-                              : loc.t("已连接", "idle")))
+                          hostName(host) + " · " + (host.isInUse ? loc.t("正在使用", "in use") : loc.t("已连接", "idle")))
             }
             if !headset.state.gestures.isEmpty {
                 Button { showsGestures.toggle() } label: {
@@ -158,8 +156,8 @@ struct PopoverView: View {
 
                 if showsGestures {
                     ForEach(headset.state.gestures, id: \.gesture) { setting in
-                        detailRow(setting.gesture.title, setting.actionTitle
-                            + (setting.isFactoryDefault ? loc.t("（出厂默认）", " (default)") : ""))
+                        detailRow(setting.gesture.title, setting.actionTitles.joined(separator: "\n")
+                            + (setting.isFactoryDefault ? loc.t(" · 默认", " · default") : ""))
                             .padding(.leading, 8)
                     }
                 }
@@ -206,7 +204,7 @@ struct PopoverView: View {
 
     private var headsetLinkCaption: String {
         guard headset.enabled else {
-            return loc.t("精确电量、降噪和手势。只读取，不改耳机设置；需要蓝牙权限",
+            return loc.t("精确电量、降噪、手势；只读取，需要蓝牙权限",
                          "Exact battery, noise control and gestures. Read-only; needs Bluetooth permission")
         }
         switch headset.status {
@@ -416,9 +414,11 @@ struct PopoverView: View {
 
     /// Compact battery indicator, shown only when a Bluetooth headphone is the
     /// output and it reports a level — so the header is unchanged otherwise.
+    /// `batteryStrip` replaces it when there's a level per part, which leaves the
+    /// header's width to the headphone's name.
     @ViewBuilder
     private var batteryBadge: some View {
-        if audio.outputIsBluetooth, let pct = audio.battery.primary {
+        if audio.outputIsBluetooth, batteryParts.isEmpty, let pct = audio.battery.primary {
             VStack(alignment: .trailing, spacing: 2) {
                 HStack(spacing: 4) {
                     Image(systemName: batterySymbol(pct))
@@ -439,10 +439,9 @@ struct PopoverView: View {
         }
     }
 
-    /// The form factor ("耳机" / "头戴"), so a lone value is never mistaken for
-    /// the charging case. Not needed when `batteryStrip` spells out the parts.
+    /// The form factor ("耳机" / "头戴"), so the badge's lone value is never
+    /// mistaken for the charging case.
     private var batteryDetail: String? {
-        guard batteryParts.isEmpty else { return nil }
         switch audio.battery.form {
         case .earbuds: return loc.t("耳机", "Earbuds")   // single value = the buds, not the case
         case .overEar: return loc.t("头戴", "Headphones")

@@ -66,12 +66,11 @@ extension GestureSetting.Action {
 }
 
 extension GestureSetting {
-    /// "切换降噪", or "左 切换降噪 · 右 语音助手" when the sides differ.
-    var actionTitle: String {
-        if let left, left == right { return left.title }
+    /// `["切换降噪"]`, or `["左 切换降噪", "右 语音助手"]` when the sides differ.
+    var actionTitles: [String] {
+        if let left, left == right { return [left.title] }
         return [left.map { t("左", "L") + " " + $0.title }, right.map { t("右", "R") + " " + $0.title }]
             .compactMap { $0 }
-            .joined(separator: " · ")
     }
 }
 
@@ -84,7 +83,7 @@ extension Array where Element == GestureSetting {
             .compactMap { wanted in first { $0.gesture == wanted } }
             .filter { !($0.left ?? .off == .off && $0.right ?? .off == .off) }
         guard !useful.isEmpty else { return nil }
-        return Self.cardHint(useful.prefix(2).map { ($0.gesture, $0.actionTitle) })
+        return Self.cardHint(useful.prefix(2).map { ($0.gesture, $0.actionTitles.joined(separator: " · ")) })
     }
 
     /// For previewing the card without a headset.
@@ -94,6 +93,6 @@ extension Array where Element == GestureSetting {
     }
 
     private static func cardHint(_ parts: [(gesture: GestureSetting.Gesture, action: String)]) -> String {
-        parts.map { $0.gesture.title + " " + $0.action }.joined(separator: "   ")
+        parts.map { $0.gesture.title + t("：", ": ") + $0.action }.joined(separator: "   ")
     }
 }

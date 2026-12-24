@@ -7,8 +7,8 @@ New setting “FreeBuds direct link” (`UserDefaults` key `freeBudsDirectLink`,
 
 - 🔋 **精确电量**：左耳 / 右耳 / 充电盒分别显示，充电中带闪电标记；面板新增电量条，连接卡片显示三个圆环。
   **Exact battery** for left / right / case, with a bolt while charging: a strip in the panel and three rings on the connect card.
-- 📦 **开盖提示**：连上时两只耳机还在盒里，卡片显示「已开盖 · 耳机在充电盒内」。
-  **Lid-open prompt**: if both buds are still in the case when they connect, the card says “Case open · buds inside”.
+- 📦 **开盖提示**：连上时两只耳机还在盒里，卡片显示「已开盖 · 取出即可使用」。30 秒内再次开盖也会弹出。
+  **Lid-open prompt**: if both buds are still in the case when they connect, the card says “Case open · ready to use”. Lifting the lid again within 30 s shows it again.
 - 👆 **手势提示**：读取耳机当前的手势设置，在连接卡片底部显示一行，面板里可展开完整列表。
   **Gesture hints**: the gestures as currently set on the headset — one line on the connect card, the full list in the panel.
 - 💬 **降噪反馈**：在耳机上切换降噪 / 透传 / 关闭时，屏幕顶部弹出胶囊确认。

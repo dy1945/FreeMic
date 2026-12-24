@@ -274,7 +274,7 @@ struct ConnectCardView: View {
                 HStack(spacing: 5) {
                     Circle().fill(Color.green).frame(width: 6, height: 6)
                     Text(model.budsInCase
-                         ? loc.t("已开盖 · 耳机在充电盒内", "Case open · buds inside")
+                         ? loc.t("已开盖 · 取出即可使用", "Case open · ready to use")
                          : loc.t("已连接到这台 Mac", "Connected to this Mac"))
                         .font(.system(size: 11))
                         .foregroundStyle(.white.opacity(0.6))
