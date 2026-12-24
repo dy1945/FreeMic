@@ -84,6 +84,41 @@ final class RenderTests: XCTestCase {
         window.orderOut(nil)
     }
 
+    /// Opens the real window twice, switches language and tabs, and captures it with its title bar.
+    func testSettingsWindow() throws {
+        _ = NSApplication.shared
+        Localization.shared.language = .zh
+        let audio = AudioManager()
+        SettingsWindow.shared.show(audio: audio)
+        RunLoop.main.run(until: Date().addingTimeInterval(1))
+        let window = try XCTUnwrap(NSApp.windows.first { $0.title == "FreeMic 设置" })
+        XCTAssertTrue(window.isVisible)
+        XCTAssertEqual(window.contentView?.frame.size, NSSize(width: 500, height: 480))
+        func tabView(_ v: NSView) -> NSTabView? { (v as? NSTabView) ?? v.subviews.lazy.compactMap(tabView).first }
+        let tabs = tabView(window.contentView!)
+        print("tab view: \(tabs.map { "\($0.numberOfTabViewItems) tabs" } ?? "none")")
+        for i in 0..<3 {
+            tabs?.selectTabViewItem(at: i)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.7))
+            let frame = window.contentView!.superview!
+            let rep = try XCTUnwrap(frame.bitmapImageRepForCachingDisplay(in: frame.bounds))
+            frame.cacheDisplay(in: frame.bounds, to: rep)
+            let dir = ProcessInfo.processInfo.environment["RENDER_DIR"] ?? NSTemporaryDirectory()
+            try XCTUnwrap(rep.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: dir).appendingPathComponent("window-\(i).png"))
+        }
+        Localization.shared.language = .en
+        RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+        XCTAssertEqual(window.title, "FreeMic Settings")
+        window.close()
+        SettingsWindow.shared.show(audio: audio)
+        XCTAssertTrue(window.isVisible, "reopens after being closed")
+        window.close()
+        // The choice of skin survives a restart.
+        audio.connectCardSkin = .christmas
+        XCTAssertEqual(AudioManager().connectCardSkin, .christmas)
+        audio.connectCardSkin = .classic
+    }
+
     func testRenderEverything() throws {
         for language in [AppLanguage.zh, .en] {
             Localization.shared.language = language
