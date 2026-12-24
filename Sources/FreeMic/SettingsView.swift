@@ -60,6 +60,7 @@ struct SettingsView: View {
 
 struct GeneralSettings: View {
     @ObservedObject var audio: AudioManager
+    @ObservedObject private var keyboardLight = KeyboardLightEgg.shared
     @ObservedObject private var loc = Localization.shared
 
     var body: some View {
@@ -76,6 +77,15 @@ struct GeneralSettings: View {
                 .disabled(audio.lockBuiltInMic)
                 Toggle(isOn: $audio.hfpNotifyEnabled) {
                     Text(loc.t("音质降级（HFP）时通知我", "Notify when audio degrades (HFP)"))
+                }
+            }
+            Section {
+                Toggle(isOn: $audio.volumeHUDEnabled) {
+                    Text(loc.t("调音量时在屏幕顶部提示", "Show volume changes at the top of the screen"))
+                }
+                Toggle(isOn: $keyboardLight.enabled) {
+                    Text(loc.t("键盘灯快捷键", "Keyboard-light hotkeys"))
+                    Text(loc.t("⌃⌥K 开关，⌃⌥= 调亮，⌃⌥- 调暗", "⌃⌥K on/off, ⌃⌥= brighter, ⌃⌥- dimmer"))
                 }
             }
             Section {

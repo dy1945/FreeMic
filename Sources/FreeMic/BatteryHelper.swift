@@ -77,7 +77,7 @@ func bt_classifyForm(name: String, hasPerBud: Bool, hasCase: Bool) -> BatteryRea
 /// Call this OFF the main thread — `system_profiler` spawns a subprocess and can
 /// take a second or two.
 func bt_readBattery(matching name: String) -> BatteryReading {
-    var reading = bt_batteryFromIORegistry()
+    var reading = bt_batteryFromIORegistry(matching: name)
     if reading.isEmpty { reading = bt_batteryFromSystemProfiler(matching: name) }
     guard !reading.isEmpty else { return reading }
     reading.form = bt_classifyForm(name: name,
@@ -89,7 +89,11 @@ func bt_readBattery(matching name: String) -> BatteryReading {
 /// Fast path: AirPods / Apple HID accessories publish `BatteryPercent*` keys on
 /// their `AppleDeviceManagementHIDEventService` IORegistry entry — the same data
 /// `ioreg` shows. Returns empty for devices that don't (most non-Apple headsets).
-private func bt_batteryFromIORegistry() -> BatteryReading {
+///
+/// Magic Keyboard / Mouse / Trackpad publish on the same service, so an entry
+/// is only used when its `Product` name matches the current output device —
+/// otherwise the badge could show the keyboard's battery.
+private func bt_batteryFromIORegistry(matching name: String) -> BatteryReading {
     var reading = BatteryReading()
     var iterator: io_iterator_t = 0
     let matching = IOServiceMatching("AppleDeviceManagementHIDEventService")
@@ -100,6 +104,14 @@ private func bt_batteryFromIORegistry() -> BatteryReading {
 
     var service = IOIteratorNext(iterator)
     while service != 0 {
+        defer {
+            IOObjectRelease(service)
+            service = reading.isEmpty ? IOIteratorNext(iterator) : 0
+        }
+        let product = IORegistryEntryCreateCFProperty(service, "Product" as CFString, kCFAllocatorDefault, 0)?
+            .takeRetainedValue() as? String
+        guard let product, bt_namesMatch(product, name) else { continue }
+
         func percent(_ key: String) -> Int? {
             guard let cf = IORegistryEntryCreateCFProperty(service, key as CFString, kCFAllocatorDefault, 0)?
                 .takeRetainedValue(), let n = cf as? NSNumber else { return nil }
@@ -110,12 +122,16 @@ private func bt_batteryFromIORegistry() -> BatteryReading {
         if let l = percent("BatteryPercentLeft") { reading.left = l }
         if let r = percent("BatteryPercentRight") { reading.right = r }
         if let c = percent("BatteryPercentCase") { reading.caseLevel = c }
-
-        IOObjectRelease(service)
-        if !reading.isEmpty { break }
-        service = IOIteratorNext(iterator)
     }
     return reading
+}
+
+/// Loose device-name comparison: CoreAudio and the Bluetooth stack usually
+/// agree, but may differ in case or surrounding whitespace.
+private func bt_namesMatch(_ a: String, _ b: String) -> Bool {
+    let x = a.trimmingCharacters(in: .whitespaces)
+    let y = b.trimmingCharacters(in: .whitespaces)
+    return !x.isEmpty && x.caseInsensitiveCompare(y) == .orderedSame
 }
 
 /// Fallback: parse `system_profiler SPBluetoothDataType -json`, which reports
@@ -137,7 +153,8 @@ private func bt_batteryFromSystemProfiler(matching name: String) -> BatteryReadi
         guard let connected = section["device_connected"] as? [[String: Any]] else { continue }
 
         // Each entry is [deviceName: properties]. Prefer the device whose name
-        // matches the current output; otherwise the first one reporting battery.
+        // matches the current output; otherwise the first *audio* device
+        // reporting battery (never a keyboard / mouse / trackpad).
         var named: [String: Any]?
         var anyWithBattery: [String: Any]?
         for entry in connected {
@@ -148,8 +165,11 @@ private func bt_batteryFromSystemProfiler(matching name: String) -> BatteryReadi
                     || props["device_batteryLevelRight"] != nil
                     || props["device_batteryLevelCase"] != nil
                 guard hasBattery else { continue }
-                if devName == name { named = props }
-                if anyWithBattery == nil { anyWithBattery = props }
+                if bt_namesMatch(devName, name) { named = props }
+                let minor = (props["device_minorType"] as? String ?? "").lowercased()
+                let isAudio = minor.contains("head") || minor.contains("speaker")
+                    || minor.contains("audio") || minor.contains("earbud")
+                if anyWithBattery == nil, isAudio { anyWithBattery = props }
             }
         }
 

@@ -9,8 +9,9 @@ import UserNotifications
 /// mic is running IO or the output's sample rate sits at telephony rates;
 /// otherwise it's `.a2dp` (high-quality stereo).
 ///
-/// `.busyElsewhere` is call mode that isn't this Mac's doing: the headset says
-/// its other device (say, a phone on a call) is using it. Nothing to warn about.
+/// `.busyElsewhere` is call mode that isn't this Mac's doing: nothing here uses
+/// the headset's mic or plays to it, or the headset says its other device (say,
+/// a phone on a call) is using it. Nothing to warn about.
 enum HeadphoneProfile: Equatable {
     case notBluetooth, a2dp, hfp, busyElsewhere
 }
@@ -26,7 +27,7 @@ final class AudioManager: ObservableObject {
     }
 
     /// Current default *output* device (what we report as the "headphone").
-    @Published var outputName: String = "未知设备"
+    @Published var outputName: String = ""
     @Published var outputIsBluetooth: Bool = false
 
     /// Current default-output volume in `0...1`, whether it exposes a volume
@@ -44,6 +45,11 @@ final class AudioManager: ObservableObject {
     @Published var battery = BatteryReading()
     private let batteryQueue = DispatchQueue(label: "com.vibe.freemic.battery", qos: .utility)
     private var batteryTimer: Timer?
+    /// Throttle for battery reads: the `system_profiler` fallback spawns a
+    /// subprocess, so device-change bursts must not each trigger one.
+    private var batteryReadInFlight = false
+    private var lastBatteryRead: (name: String, at: Date)?
+    private static let batteryMinInterval: TimeInterval = 30
 
     /// Direct link to a Huawei headset (opt-in): exact battery, noise control,
     /// gestures, and which device is using it.
@@ -67,6 +73,14 @@ final class AudioManager: ObservableObject {
     @Published var autoRevertNotice: Bool = false
 
     private static let autoRevertKey = "autoRevertToBuiltInMic"
+    private var noticeHideWork: DispatchWorkItem?
+
+    /// Setting: show the Dynamic-Island volume HUD on volume changes.
+    /// Persisted; defaults ON.
+    @Published var volumeHUDEnabled: Bool {
+        didSet { UserDefaults.standard.set(volumeHUDEnabled, forKey: Self.volumeHUDKey) }
+    }
+    private static let volumeHUDKey = "volumeHUDEnabled"
 
     /// Setting: never let a Bluetooth mic become the input. Stronger than
     /// auto-revert — it enforces *immediately* (and proactively) rather than
@@ -130,6 +144,9 @@ final class AudioManager: ObservableObject {
     /// Nominal-sample-rate listener bound to the current output device — fires
     /// when a Bluetooth headset flips between A2DP (44.1/48kHz) and HFP (8/16kHz).
     private var profileListener: AudioObjectPropertyListenerBlock?
+    /// `DeviceIsRunningSomewhere` on the same device — whether this Mac is
+    /// playing to the headset.
+    private var outputRunningListener: AudioObjectPropertyListenerBlock?
     private var profileMonitorID: AudioDeviceID = 0
     /// The headset is being asked who put it in call mode; see `recomputeProfile`.
     private var callCheck: DispatchWorkItem?
@@ -140,6 +157,11 @@ final class AudioManager: ObservableObject {
     private var runningMonitors: [AudioDeviceID: AudioObjectPropertyListenerBlock] = [:]
     private var runningState: [AudioDeviceID: Bool] = [:]
     private var pendingRevert: DispatchWorkItem?
+
+    /// Coalesces bursts of CoreAudio notifications (a device connecting fires
+    /// the device-list, default-input and default-output listeners together)
+    /// into a single `refresh()`.
+    private var pendingRefresh: DispatchWorkItem?
 
     /// Volume-change listeners bound to the *current* default output device.
     private var volumeListeners: [(AudioObjectPropertySelector, AudioObjectPropertyScope, AudioObjectPropertyListenerBlock)] = []
@@ -162,24 +184,39 @@ final class AudioManager: ObservableObject {
             defaults.set(true, forKey: Self.connectCardKey)    // default ON
         }
         connectCardEnabled = defaults.bool(forKey: Self.connectCardKey)
+        if defaults.object(forKey: Self.volumeHUDKey) == nil {
+            defaults.set(true, forKey: Self.volumeHUDKey)      // default ON
+        }
+        volumeHUDEnabled = defaults.bool(forKey: Self.volumeHUDKey)
         connectCardSkin = defaults.string(forKey: Self.connectCardSkinKey).flatMap(CardSkin.init) ?? .classic
 
         headset.onChange = { [weak self] old in self?.headsetChanged(from: old) }
         refresh()
-        ca_addSystemListener(kAudioHardwarePropertyDevices) { [weak self] in self?.refresh() }
-        ca_addSystemListener(kAudioHardwarePropertyDefaultInputDevice) { [weak self] in self?.refresh() }
-        ca_addSystemListener(kAudioHardwarePropertyDefaultOutputDevice) { [weak self] in self?.refresh() }
+        ca_addSystemListener(kAudioHardwarePropertyDevices) { [weak self] in self?.scheduleRefresh() }
+        ca_addSystemListener(kAudioHardwarePropertyDefaultInputDevice) { [weak self] in self?.scheduleRefresh() }
+        ca_addSystemListener(kAudioHardwarePropertyDefaultOutputDevice) { [weak self] in self?.scheduleRefresh() }
 
         // Battery changes slowly; a light periodic poll keeps the badge fresh.
         batteryTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
-            self?.refreshBattery()
+            self?.refreshBattery(force: true)
         }
     }
 
     deinit { batteryTimer?.invalidate() }
 
+    /// Debounced `refresh()` for CoreAudio listeners — short enough that lock
+    /// enforcement still feels instant.
+    private func scheduleRefresh() {
+        pendingRefresh?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.refresh() }
+        pendingRefresh = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1, execute: work)
+    }
+
     /// Re-reads the full audio state from CoreAudio.
     func refresh() {
+        pendingRefresh?.cancel()
+        pendingRefresh = nil
         let outID = ca_defaultDevice(kAudioHardwarePropertyDefaultOutputDevice)
         outputName = ca_name(outID)
         outputIsBluetooth = isBluetooth(ca_transportType(outID))
@@ -209,9 +246,12 @@ final class AudioManager: ObservableObject {
     /// Refreshes the Bluetooth battery reading. Clears it immediately when the
     /// output isn't Bluetooth; otherwise reads on a background queue (the
     /// `system_profiler` fallback can block) and publishes back on the main thread.
-    func refreshBattery() {
+    /// Unless `force`d, a read for the same device within `batteryMinInterval`
+    /// is skipped, and only one read is ever in flight.
+    func refreshBattery(force: Bool = false) {
         guard outputIsBluetooth else {
             if !battery.isEmpty { battery = BatteryReading() }
+            lastBatteryRead = nil
             return
         }
         // The direct link gets changes pushed; ask anyway, in case one was missed.
@@ -220,10 +260,25 @@ final class AudioManager: ObservableObject {
             return
         }
         let name = outputName
+        if !force, let last = lastBatteryRead, last.name == name,
+           Date().timeIntervalSince(last.at) < Self.batteryMinInterval { return }
+        guard !batteryReadInFlight else { return }
+        batteryReadInFlight = true
+        lastBatteryRead = (name, Date())
         batteryQueue.async { [weak self] in
             let reading = bt_readBattery(matching: name)
             DispatchQueue.main.async {
-                guard let self, self.outputIsBluetooth, self.directBattery == nil else { return }
+                guard let self else { return }
+                self.batteryReadInFlight = false
+                // If the output changed while we were reading, drop the stale
+                // result and read the new device instead.
+                guard self.outputIsBluetooth, self.outputName == name else {
+                    self.refreshBattery(force: true)
+                    return
+                }
+                guard self.directBattery == nil else { return }
+                // A headset often has no level yet right after connecting.
+                if reading.isEmpty { self.lastBatteryRead = nil }
                 if self.battery != reading { self.battery = reading }
                 self.connectCard.update(battery: reading, for: name)
             }
@@ -297,7 +352,7 @@ final class AudioManager: ObservableObject {
             connectCard.show(deviceName: outputName, battery: battery, skin: connectCardSkin,
                              loaded: !battery.isEmpty, force: true)
             updateConnectCardDetails()
-            refreshBattery()
+            refreshBattery(force: true)   // the card may be waiting for a level
         } else {
             let name = "HUAWEI FreeBuds Pro 3"
             let demo = BatteryReading(single: nil, left: 86, right: 79, caseLevel: 52, form: .earbuds,
@@ -311,6 +366,7 @@ final class AudioManager: ObservableObject {
     /// pending auto-revert and dismiss the confirmation note.
     func selectInput(_ id: AudioDeviceID) {
         pendingRevert?.cancel()
+        noticeHideWork?.cancel()
         autoRevertNotice = false
         if ca_setDefaultInput(id) {
             currentInputID = id
@@ -362,8 +418,10 @@ final class AudioManager: ObservableObject {
     /// other are still covered.
     ///
     /// Signal 2 alone is ambiguous on dual-connected buds: the call may be on
-    /// the phone. With the direct link up, the headset can tell, but its answer
-    /// trails the rate change — so ask, and hold the alarm for a moment.
+    /// the phone. If this Mac isn't even playing to the headset, it is. If it
+    /// is playing (some apps hold the output open while paused), the headset can
+    /// tell when the direct link is up, but its answer trails the rate change —
+    /// so ask, and hold the alarm for a moment.
     private func recomputeProfile() {
         guard outputIsBluetooth else {
             endCallCheck()
@@ -382,7 +440,10 @@ final class AudioManager: ObservableObject {
             applyProfile(micBusy ? .hfp : .a2dp)
             return
         }
-        if headset.otherHostInUse != nil {
+        if !ca_isRunningSomewhere(outID) {
+            endCallCheck()
+            applyProfile(.busyElsewhere)
+        } else if headset.otherHostInUse != nil {
             applyProfile(.busyElsewhere)
         } else if headset.status == .ready, !callCheckIsDone {
             startCallCheck()
@@ -470,17 +531,24 @@ final class AudioManager: ObservableObject {
         hfpMicUsers = names
     }
 
-    /// Binds the sample-rate listener to the current output device, re-binding
-    /// whenever that device changes.
+    /// Binds the sample-rate and output-running listeners to the current output
+    /// device, re-binding whenever that device changes.
     private func reconcileProfileMonitor(_ outID: AudioDeviceID) {
         guard outID != profileMonitorID else { return }
         if let block = profileListener {
             ca_removeDeviceListener(profileMonitorID, kAudioDevicePropertyNominalSampleRate, block: block)
             profileListener = nil
         }
+        if let block = outputRunningListener {
+            ca_removeDeviceListener(profileMonitorID, kAudioDevicePropertyDeviceIsRunningSomewhere, block: block)
+            outputRunningListener = nil
+        }
         profileMonitorID = outID
         guard outID != 0 else { return }
         profileListener = ca_addDeviceListener(outID, kAudioDevicePropertyNominalSampleRate) { [weak self] in
+            self?.recomputeProfile()
+        }
+        outputRunningListener = ca_addDeviceListener(outID, kAudioDevicePropertyDeviceIsRunningSomewhere) { [weak self] in
             self?.recomputeProfile()
         }
     }
@@ -549,9 +617,10 @@ final class AudioManager: ObservableObject {
 
     private func flashAutoRevertNotice() {
         autoRevertNotice = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
-            self?.autoRevertNotice = false
-        }
+        noticeHideWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.autoRevertNotice = false }
+        noticeHideWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8, execute: work)
     }
 
     // MARK: - Volume HUD (Dynamic-Island-style overlay on volume changes)
@@ -607,7 +676,7 @@ final class AudioManager: ObservableObject {
         }
         outputMuted = newMuted
 
-        guard changed, outputHasVolume else { return }
+        guard changed, outputHasVolume, volumeHUDEnabled else { return }
         // Both live at the top-center; the volume feedback wins.
         if connectCard.isShowing { connectCard.dismiss() }
         volumeHUD.show(deviceName: outputName,

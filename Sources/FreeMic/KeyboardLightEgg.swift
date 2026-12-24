@@ -2,17 +2,28 @@ import SwiftUI
 import AppKit
 import Carbon.HIToolbox
 
-// MARK: - 🥚 Easter egg: ⌃K toggles the Mac keyboard backlight
+// MARK: - 🥚 Easter egg: ⌃⌥K toggles the Mac keyboard backlight
 //
-// A tiny hidden treat. A system-wide ⌃K hotkey flips the built-in keyboard's
+// A tiny hidden treat. A system-wide ⌃⌥K hotkey flips the built-in keyboard's
 // backlight on/off, with a little Dynamic-Island-style pill for feedback —
 // echoing the volume HUD. Everything here is best-effort: on a Mac without a
 // backlit keyboard (or if the private API ever disappears) it simply no-ops.
 
 /// Owns the global hotkey and wires it to the backlight toggle + HUD.
 /// A single shared instance, started once at launch.
-final class KeyboardLightEgg {
+final class KeyboardLightEgg: ObservableObject {
     static let shared = KeyboardLightEgg()
+
+    /// Setting: whether the global hotkeys are armed. Persisted; defaults ON.
+    /// Turning it off unregisters the hotkeys so the key combos go back to the
+    /// focused app.
+    @Published var enabled: Bool {
+        didSet {
+            UserDefaults.standard.set(enabled, forKey: Self.enabledKey)
+            if enabled { start() } else { stop() }
+        }
+    }
+    private static let enabledKey = "keyboardLightHotkeys"
 
     private let backlight = KeyboardBacklight()
     private lazy var hud = KeyboardLightHUDController()
@@ -21,24 +32,28 @@ final class KeyboardLightEgg {
 
     /// Shared 4-char signature ('FrMc'); each action gets its own id.
     private let signature = OSType(0x46724D63)
-    private static let hkToggle: UInt32 = 1     // ⌃K   → on/off
+    private static let hkToggle: UInt32 = 1     // ⌃⌥K  → on/off
     private static let hkBrighten: UInt32 = 2   // ⌃⌥=  → +1 step (the "+" key)
     private static let hkDim: UInt32 = 3        // ⌃⌥-  → −1 step
     /// One brightness step for the brighten / dim hotkeys (20%).
     private let step: Float = 0.2
 
-    private init() {}
+    private init() {
+        enabled = UserDefaults.standard.object(forKey: Self.enabledKey) as? Bool ?? true
+    }
 
-    /// Registers the system-wide hotkeys. Idempotent. Carbon hot keys work
-    /// app-wide without Accessibility / Input-Monitoring permission, which keeps
-    /// this a zero-friction easter egg.
-    ///   ⌃K   toggle on/off
+    /// Registers the system-wide hotkeys if the setting is on. Idempotent.
+    /// Carbon hot keys work app-wide without Accessibility / Input-Monitoring
+    /// permission, which keeps this a zero-friction easter egg.
+    ///   ⌃⌥K  toggle on/off
     ///   ⌃⌥=  brighten one step  (the "+" key)
     ///   ⌃⌥-  dim one step
-    /// (Brightness uses the = / - keys rather than arrows so it doesn't collide
-    ///  with Magnet, which owns the ⌃⌥ + arrow keys.)
+    /// (Plain ⌃K is deliberately avoided: it's the system-wide "kill to end of
+    ///  line" in every Cocoa text field and the terminal. Brightness uses the
+    ///  = / - keys rather than arrows so it doesn't collide with Magnet, which
+    ///  owns the ⌃⌥ + arrow keys.)
     func start() {
-        guard handler == nil else { return }
+        guard enabled, handler == nil else { return }
 
         var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard),
                                  eventKind: UInt32(kEventHotKeyPressed))
@@ -56,11 +71,20 @@ final class KeyboardLightEgg {
             return noErr
         }, 1, &spec, Unmanaged.passUnretained(self).toOpaque(), &handler)
 
-        let ctrl = UInt32(controlKey)
         let ctrlOpt = UInt32(controlKey | optionKey)
-        register(keyCode: UInt32(kVK_ANSI_K),     modifiers: ctrl,    id: Self.hkToggle)
+        register(keyCode: UInt32(kVK_ANSI_K),     modifiers: ctrlOpt, id: Self.hkToggle)
         register(keyCode: UInt32(kVK_ANSI_Equal), modifiers: ctrlOpt, id: Self.hkBrighten)
         register(keyCode: UInt32(kVK_ANSI_Minus), modifiers: ctrlOpt, id: Self.hkDim)
+    }
+
+    /// Unregisters the hotkeys and removes the event handler. Idempotent.
+    func stop() {
+        hotKeys.forEach { UnregisterEventHotKey($0) }
+        hotKeys.removeAll()
+        if let handler {
+            RemoveEventHandler(handler)
+            self.handler = nil
+        }
     }
 
     private func register(keyCode: UInt32, modifiers: UInt32, id: UInt32) {
@@ -100,7 +124,7 @@ final class KeyboardBacklight {
     private let client: AnyObject?
     private let keyboardID: UInt64 = 1
     /// Level used when toggling on: the system's lowest F-key step (1/16),
-    /// so ⌃K never blasts the backlight — brighten with ⌃⌥= if needed.
+    /// so ⌃⌥K never blasts the backlight — brighten with ⌃⌥= if needed.
     /// (Must stay above the 0.01 on/off threshold in `toggle`.)
     private let minOnLevel: Float = 1.0 / 16.0
 

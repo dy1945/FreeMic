@@ -57,7 +57,7 @@ func ca_name(_ id: AudioDeviceID) -> String {
     var name: Unmanaged<CFString>?
     var size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
     let status = AudioObjectGetPropertyData(id, &address, 0, nil, &size, &name)
-    guard status == noErr, let n = name else { return "未知设备" }
+    guard status == noErr, let n = name else { return Localization.shared.t("未知设备", "Unknown device") }
     return n.takeRetainedValue() as String
 }
 

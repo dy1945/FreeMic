@@ -111,7 +111,7 @@ struct FreeMicApp: App {
         // Deferred so any Bluetooth permission prompt finds the app running.
         DispatchQueue.main.async { manager.headset.activate() }
 
-        // 🥚 Easter egg: arm the global ⌃K → keyboard-backlight toggle. Deferred
+        // 🥚 Easter egg: arm the global ⌃⌥K → keyboard-backlight toggle. Deferred
         // to the next runloop tick so the app's Carbon event target is ready.
         DispatchQueue.main.async { KeyboardLightEgg.shared.start() }
     }

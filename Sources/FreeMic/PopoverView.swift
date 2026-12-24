@@ -236,8 +236,10 @@ struct PopoverView: View {
         case .a2dp: return loc.t("A2DP · 高音质输出", "A2DP · High-quality output")
         case .hfp: return loc.t("HFP · 通话模式（音质降级）", "HFP · Call mode (degraded)")
         case .busyElsewhere:
-            let name = headset.otherHostInUse?.title ?? loc.t("另一台设备", "Another device")
-            return String(format: loc.t("%@ 正在使用耳机", "In use by %@"), name)
+            guard let host = headset.otherHostInUse else {
+                return loc.t("其他设备通话中 · 本机未受影响", "In a call on another device")
+            }
+            return String(format: loc.t("%@ 正在使用耳机", "In use by %@"), host.title)
         case .notBluetooth: return loc.t("已连接 · 正在输出", "Connected · Output")
         }
     }
@@ -405,7 +407,10 @@ struct PopoverView: View {
 
     private var footer: some View {
         HStack {
-            Button { audio.refresh() } label: {
+            Button {
+                audio.refresh()
+                audio.refreshBattery(force: true)
+            } label: {
                 Label(loc.t("刷新", "Refresh"), systemImage: "arrow.clockwise")
                     .font(.system(size: 12))
             }

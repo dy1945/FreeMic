@@ -40,6 +40,14 @@ codesign --force --sign - "$APP" >/dev/null 2>&1 || true
 #   xcrun stapler staple "$APP"
 # ---------------------------------------------------------------------------
 
+# Release zip for GitHub Releases / the Homebrew cask (`ditto` keeps the
+# bundle's symlinks, extended attributes and code signature intact).
+VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Info.plist)"
+ZIP="FreeMic-${VERSION}.zip"
+rm -f "$ZIP"
+ditto -c -k --keepParent "$APP" "$ZIP"
+
 echo "✅ Done: ${APP}  ($(lipo -archs "$APP/Contents/MacOS/FreeMic"))"
+echo "   发布包: ${ZIP}  sha256 $(shasum -a 256 "$ZIP" | cut -d' ' -f1)"
 echo "   启动:   open ${APP}"
 echo "   调试:   ${APP}/Contents/MacOS/FreeMic --list"

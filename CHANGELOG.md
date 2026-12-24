@@ -22,6 +22,21 @@ New setting “FreeBuds direct link” (`UserDefaults` key `freeBudsDirectLink`,
 - 📱 **双连接**：面板显示耳机同时连着的另一台设备。耳机掉到通话音质、而它报告是另一台设备在使用时，不再报琥珀色警告。
   **Dual connection**: the panel shows the other device the headset is connected to. When the headset drops to call quality and reports that its other device is using it, the amber warning stays off.
 
+### 修复 / Fixes
+
+- 📞 **手机通话不再误报**：耳机同时连着 Mac 和手机、手机在通话时，只要本机既没用耳机麦也没往耳机放声，就显示「其他设备通话中 · 本机未受影响」，不变琥珀色、不发通知。不需要打开「直连 FreeBuds」。
+  **No false alarm during phone calls**: with a headset on both the Mac and a phone, a phone call no longer turns the Mac amber or posts a notification as long as nothing on the Mac uses the headset's mic or plays to it. Works without the FreeBuds direct link.
+- ⌨️ **键盘灯快捷键由 `⌃K` 改为 `⌃⌥K`**：`⌃K` 是系统级「删除到行尾」，被全局热键占用后所有文本框和终端都失效。设置里可整体停用（`UserDefaults` 键 `keyboardLightHotkeys`，默认开）。
+  **The keyboard-light toggle moves from `⌃K` to `⌃⌥K`**: `⌃K` is the system-wide "kill to end of line", which the hotkey was taking from every text field and terminal. Settings can turn the hotkeys off (`UserDefaults` key `keyboardLightHotkeys`, default on).
+- 🔋 **电量不再可能显示成键盘 / 鼠标的**：按设备名匹配，兜底时只接受音频类设备。
+  **The battery badge can't show a keyboard's or mouse's level any more**: readings are matched by device name, and the fallback only accepts audio devices.
+- 🏝️ 设置里新增音量提示的开关（`UserDefaults` 键 `volumeHUDEnabled`，默认开）。
+  A switch for the volume HUD (`UserDefaults` key `volumeHUDEnabled`, default on).
+- ⚡️ 插拔设备时只刷新一次；电量读取 30 秒内不重复，不再同时启动多个 `system_profiler`。
+  Plugging a device refreshes once, and battery reads are throttled to 30 s, so several `system_profiler` runs no longer start at once.
+- 🌐 「未知设备」随界面语言切换；`build.sh` 额外输出 `FreeMic-<版本>.zip` 及 sha256，供 GitHub Release / Homebrew 使用。
+  "Unknown device" is localized; `build.sh` also emits `FreeMic-<version>.zip` and its sha256 for GitHub Releases / Homebrew.
+
 ---
 
 ## v0.0.8 — 🎉 连接动效卡片 / Connect card
