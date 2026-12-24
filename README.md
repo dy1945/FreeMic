@@ -3,6 +3,10 @@
 [English](README.en.md) · **中文**
 
 一个清新风格的 macOS 菜单栏小工具：显示当前蓝牙耳机与所有输入设备，一键切换麦克风输入（含切回内置麦克风）。
+新增 Apple AirPods 和 Huawei Freebuds Pro、FreeClip2 兼容，支持查看电量，降噪模式等
+
+<img width="746" height="422" alt="image" src="https://github.com/user-attachments/assets/a9b76553-e5db-405c-aedb-d931b463c75f" />
+
 
 ![menubar app](https://img.shields.io/badge/macOS-13%2B-mint) ![swift](https://img.shields.io/badge/Swift-SwiftUI-orange)
 
