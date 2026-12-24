@@ -85,7 +85,7 @@ struct GeneralSettings: View {
                 }
                 Toggle(isOn: $keyboardLight.enabled) {
                     Text(loc.t("键盘灯快捷键", "Keyboard-light hotkeys"))
-                    Text(loc.t("⌃⌥K 开关，⌃⌥= 调亮，⌃⌥- 调暗", "⌃⌥K on/off, ⌃⌥= brighter, ⌃⌥- dimmer"))
+                    Text(loc.t("⌃K 开关，⌃⌥= 调亮，⌃⌥- 调暗", "⌃K on/off, ⌃⌥= brighter, ⌃⌥- dimmer"))
                 }
             }
             Section {

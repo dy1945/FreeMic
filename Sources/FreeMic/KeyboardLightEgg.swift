@@ -2,9 +2,9 @@ import SwiftUI
 import AppKit
 import Carbon.HIToolbox
 
-// MARK: - 🥚 Easter egg: ⌃⌥K toggles the Mac keyboard backlight
+// MARK: - 🥚 Easter egg: ⌃K toggles the Mac keyboard backlight
 //
-// A tiny hidden treat. A system-wide ⌃⌥K hotkey flips the built-in keyboard's
+// A tiny hidden treat. A system-wide ⌃K hotkey flips the built-in keyboard's
 // backlight on/off, with a little Dynamic-Island-style pill for feedback —
 // echoing the volume HUD. Everything here is best-effort: on a Mac without a
 // backlit keyboard (or if the private API ever disappears) it simply no-ops.
@@ -32,7 +32,7 @@ final class KeyboardLightEgg: ObservableObject {
 
     /// Shared 4-char signature ('FrMc'); each action gets its own id.
     private let signature = OSType(0x46724D63)
-    private static let hkToggle: UInt32 = 1     // ⌃⌥K  → on/off
+    private static let hkToggle: UInt32 = 1     // ⌃K   → on/off
     private static let hkBrighten: UInt32 = 2   // ⌃⌥=  → +1 step (the "+" key)
     private static let hkDim: UInt32 = 3        // ⌃⌥-  → −1 step
     /// One brightness step for the brighten / dim hotkeys (20%).
@@ -45,13 +45,13 @@ final class KeyboardLightEgg: ObservableObject {
     /// Registers the system-wide hotkeys if the setting is on. Idempotent.
     /// Carbon hot keys work app-wide without Accessibility / Input-Monitoring
     /// permission, which keeps this a zero-friction easter egg.
-    ///   ⌃⌥K  toggle on/off
+    ///   ⌃K   toggle on/off
     ///   ⌃⌥=  brighten one step  (the "+" key)
     ///   ⌃⌥-  dim one step
-    /// (Plain ⌃K is deliberately avoided: it's the system-wide "kill to end of
-    ///  line" in every Cocoa text field and the terminal. Brightness uses the
-    ///  = / - keys rather than arrows so it doesn't collide with Magnet, which
-    ///  owns the ⌃⌥ + arrow keys.)
+    /// (⌃K is also "delete to end of line" in text fields and the terminal, which
+    ///  lose it while the hotkeys are on. Brightness uses the = / - keys rather
+    ///  than arrows so it doesn't collide with Magnet, which owns the ⌃⌥ + arrow
+    ///  keys.)
     func start() {
         guard enabled, handler == nil else { return }
 
@@ -71,8 +71,9 @@ final class KeyboardLightEgg: ObservableObject {
             return noErr
         }, 1, &spec, Unmanaged.passUnretained(self).toOpaque(), &handler)
 
+        let ctrl = UInt32(controlKey)
         let ctrlOpt = UInt32(controlKey | optionKey)
-        register(keyCode: UInt32(kVK_ANSI_K),     modifiers: ctrlOpt, id: Self.hkToggle)
+        register(keyCode: UInt32(kVK_ANSI_K),     modifiers: ctrl,    id: Self.hkToggle)
         register(keyCode: UInt32(kVK_ANSI_Equal), modifiers: ctrlOpt, id: Self.hkBrighten)
         register(keyCode: UInt32(kVK_ANSI_Minus), modifiers: ctrlOpt, id: Self.hkDim)
     }
@@ -124,7 +125,7 @@ final class KeyboardBacklight {
     private let client: AnyObject?
     private let keyboardID: UInt64 = 1
     /// Level used when toggling on: the system's lowest F-key step (1/16),
-    /// so ⌃⌥K never blasts the backlight — brighten with ⌃⌥= if needed.
+    /// so ⌃K never blasts the backlight — brighten with ⌃⌥= if needed.
     /// (Must stay above the 0.01 on/off threshold in `toggle`.)
     private let minOnLevel: Float = 1.0 / 16.0
 

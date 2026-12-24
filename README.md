@@ -32,7 +32,7 @@ FreeMic 的思路很简单：**把麦克风输入留给内置麦克风，让蓝�
 - 🌐 **中文 / English 界面**：默认跟随系统语言，也可在设置的「语言 / Language」里手动切换，即时生效
 - 🔄 插拔耳机、系统切换设备时**自动刷新**（CoreAudio 监听，无需手动点）
 - 🪶 常驻菜单栏，无 Dock 图标（`LSUIElement`），纯系统 API、零第三方依赖
-- 🥚 **小彩蛋**：全局快捷键玩转 Mac 键盘背光，顶部弹出胶囊提示、无需任何权限——`Control + Option + K` 开 / 关（开灯始终最低亮度），`Control + Option + =`（+ 键）调亮、`Control + Option + -` 调暗（每档 20%；不占用系统「删除到行尾」的 ⌃K，=/- 键避开 Magnet 的 ⌃⌥+方向键；可在设置里关闭）
+- 🥚 **小彩蛋**：全局快捷键玩转 Mac 键盘背光，顶部弹出胶囊提示、无需任何权限——`Control + K` 开 / 关（开灯始终最低亮度），`Control + Option + =`（+ 键）调亮、`Control + Option + -` 调暗（每档 20%；用 =/- 键避开 Magnet 的 ⌃⌥+方向键；开启时文本框和终端里的 ⌃K「删除到行尾」会失效，可在设置里关闭）
 <img width="306" height="329" alt="iShot_2026-06-13_19 34 39" src="https://github.com/user-attachments/assets/7a4ebb53-2cfe-4092-8d6d-11e964128cf9" />
 <img width="306" height="329" alt="iShot_2026-06-13_19 32 54" src="https://github.com/user-attachments/assets/b0c73b82-f443-4c79-96b5-adae65137c21" />
 

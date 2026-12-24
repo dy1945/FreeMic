@@ -30,8 +30,8 @@ New setting “FreeBuds direct link” (`UserDefaults` key `freeBudsDirectLink`,
 
 - 📞 **手机通话不再误报**：耳机同时连着 Mac 和手机、手机在通话时，只要本机既没用耳机麦也没往耳机放声，就显示「其他设备通话中 · 本机未受影响」，不变琥珀色、不发通知。不需要打开「直连 FreeBuds」。
   **No false alarm during phone calls**: with a headset on both the Mac and a phone, a phone call no longer turns the Mac amber or posts a notification as long as nothing on the Mac uses the headset's mic or plays to it. Works without the FreeBuds direct link.
-- ⌨️ **键盘灯快捷键由 `⌃K` 改为 `⌃⌥K`**：`⌃K` 是系统级「删除到行尾」，被全局热键占用后所有文本框和终端都失效。设置里可整体停用（`UserDefaults` 键 `keyboardLightHotkeys`，默认开）。
-  **The keyboard-light toggle moves from `⌃K` to `⌃⌥K`**: `⌃K` is the system-wide "kill to end of line", which the hotkey was taking from every text field and terminal. Settings can turn the hotkeys off (`UserDefaults` key `keyboardLightHotkeys`, default on).
+- ⌨️ **键盘灯快捷键可以关闭**：设置里新增开关（`UserDefaults` 键 `keyboardLightHotkeys`，默认开）。关掉后，文本框和终端里的 `⌃K`「删除到行尾」恢复可用。
+  **The keyboard-light hotkeys can be turned off** in Settings (`UserDefaults` key `keyboardLightHotkeys`, default on), which gives `⌃K` "delete to end of line" back to text fields and terminals.
 - 🔋 **电量不再可能显示成键盘 / 鼠标的**：按设备名匹配，兜底时只接受音频类设备。
   **The battery badge can't show a keyboard's or mouse's level any more**: readings are matched by device name, and the fallback only accepts audio devices.
 - 🏝️ 设置里新增音量提示的开关（`UserDefaults` 键 `volumeHUDEnabled`，默认开）。
