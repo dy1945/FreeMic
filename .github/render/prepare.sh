@@ -3,7 +3,7 @@
 set -euo pipefail
 sed -i '' -e 's/@Published private(set) var status/@Published var status/' \
           -e 's/@Published private(set) var state/@Published var state/' \
-          -e 's/private var macAddress/var macAddress/' Sources/FreeMic/HeadsetLink.swift
+          -e 's/private var ownAddress/var ownAddress/' Sources/FreeMic/HeadsetLink.swift
 sed -i '' -e 's/init(audio: AudioManager) {/init(audio: AudioManager, showsGestures: Bool = false) { _showsGestures = State(initialValue: showsGestures)/' Sources/FreeMic/PopoverView.swift
 sed -i '' -e 's/dependencies: \["FreeBudsKit"\],\(.*\)$/dependencies: ["FreeBudsKit"],\1/' Package.swift
 python3 - <<'PY'

@@ -45,7 +45,8 @@ final class HeadsetLink: NSObject, ObservableObject, CBCentralManagerDelegate {
     private var central: CBCentralManager?
     private var channel: HeadsetChannel?
     private var session: FreeBudsSession?
-    private var macAddress: BluetoothAddress?
+    /// This Mac's Bluetooth address, to find it in the headset's device list.
+    private var ownAddress: BluetoothAddress?
     private var readySince: Date?
     private var failures = 0
     /// Most models use channel 1, a few older ones 16.
@@ -96,8 +97,8 @@ final class HeadsetLink: NSObject, ObservableObject, CBCentralManagerDelegate {
 
     /// Connected devices other than this Mac.
     var otherHosts: [FreeBudsHost] {
-        guard let mac = macAddress, state.hosts.contains(where: { $0.address.matches(mac) }) else { return [] }
-        return state.hosts.filter { $0.isConnected && !$0.address.matches(mac) }
+        guard let own = ownAddress, state.hosts.contains(where: { $0.address.matches(own) }) else { return [] }
+        return state.hosts.filter { $0.isConnected && !$0.address.matches(own) }
     }
 
     // MARK: - Connecting
@@ -133,7 +134,7 @@ final class HeadsetLink: NSObject, ObservableObject, CBCentralManagerDelegate {
             retry(because: "headset not found among connected devices")
             return
         }
-        macAddress = (IOBluetoothHostController.default()?.addressAsString())
+        ownAddress = (IOBluetoothHostController.default()?.addressAsString())
             .flatMap(BluetoothAddress.init(findingIn:))
 
         let channel = HeadsetChannel(device: device, fallbackID: fallbackID, refreshesServices: failures > 0)
@@ -265,7 +266,7 @@ final class HeadsetLink: NSObject, ObservableObject, CBCentralManagerDelegate {
                 + " R \(gesture.right.map { "\($0)" } ?? "?")")
         }
         for host in state.hosts {
-            let isMac = macAddress.map(host.address.matches) ?? false
+            let isMac = ownAddress.map(host.address.matches) ?? false
             lines.append("Host: \(isMac ? "this Mac" : "other device") · state \(host.rawState)")
         }
         return (lines + ["", "Log:"] + log).joined(separator: "\n")

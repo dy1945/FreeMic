@@ -38,12 +38,17 @@ public final class FreeBudsSession {
         self.after = after
     }
 
-    /// Reads everything once.
-    public func start() { FreeBudsQuery.allCases.forEach(ask) }
+    /// Reads everything once. Requests go out one at a time.
+    public func start() {
+        queue = FreeBudsQuery.allCases
+        sendNext()
+    }
 
-    /// Queues one query; requests go out one at a time.
+    /// Asks one thing now, ahead of what `start` still has to get through: a
+    /// model that skips queries can keep that going for many seconds.
     public func ask(_ query: FreeBudsQuery) {
-        if !queue.contains(query) { queue.append(query) }
+        queue.removeAll { $0 == query }
+        queue.insert(query, at: 0)
         sendNext()
     }
 

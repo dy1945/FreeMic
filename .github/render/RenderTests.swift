@@ -78,7 +78,7 @@ final class RenderTests: XCTestCase {
 
             let session = FreeBudsSession(model: FreeBudsModel(deviceName: "HUAWEI FreeBuds Pro 5")!, send: { _ in }, after: { _, _ in })
             feed(session, phone: 9)
-            link.enabled = true; link.macAddress = BluetoothAddress(bytes: [1, 2, 3, 4, 5, 6]); link.state = session.state; link.status = .ready
+            link.enabled = true; link.ownAddress = BluetoothAddress(bytes: [1, 2, 3, 4, 5, 6]); link.state = session.state; link.status = .ready
             audio.battery = BatteryReading(session.state.battery!, deviceName: "HUAWEI FreeBuds Pro 5")
             audio.headphoneProfile = .busyElsewhere
             try snapshot("panel-ready-\(l)", size: nil, settle: 0.5, PopoverView(audio: audio, showsGestures: true))

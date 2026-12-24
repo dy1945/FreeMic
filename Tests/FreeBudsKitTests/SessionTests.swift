@@ -47,6 +47,16 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(headset.asked.map(\.command), [0x0108, 0x2B2A])
     }
 
+    func testAskJumpsAheadOfTheInitialRound() {
+        let headset = Headset()
+        headset.session.start()
+        headset.session.ask(.hosts)
+        headset.sends(0x0108, [1: "50"])
+        XCTAssertEqual(headset.asked.map(\.command), [0x0108, 0x2B31])
+        for _ in 0..<40 { headset.waitForTimeout() }
+        XCTAssertEqual(headset.asked.filter { $0.command == 0x2B31 }.count, 2, "asked first, retried once, not asked again")
+    }
+
     func testUnansweredQueriesAreRetriedOnceAfterTheOthers() {
         let headset = Headset()
         headset.session.start()
