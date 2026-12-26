@@ -6,7 +6,7 @@ import SwiftUI
 ///
 /// To add one, add a case; the compiler then asks for whatever has no default.
 enum CardSkin: String, CaseIterable, Identifiable {
-    case classic, christmas, cultivation
+    case classic, christmas, cultivation, violet
 
     var id: String { rawValue }
 
@@ -15,6 +15,7 @@ enum CardSkin: String, CaseIterable, Identifiable {
         case .classic: return Localization.shared.t("原装", "Original")
         case .christmas: return Localization.shared.t("圣诞", "Christmas")
         case .cultivation: return Localization.shared.t("凡人修仙", "Cultivation")
+        case .violet: return Localization.shared.t("紫灵", "Violet")
         }
     }
 
@@ -25,6 +26,7 @@ enum CardSkin: String, CaseIterable, Identifiable {
         switch self {
         case .classic, .christmas: return Localization.shared.t("已连接到这台 Mac", "Connected to this Mac")
         case .cultivation: return Localization.shared.t("法宝已认主 · 已连接这台 Mac", "Bound to you · on this Mac")
+        case .violet: return Localization.shared.t("妙音入耳 · 已连接这台 Mac", "In tune · on this Mac")
         }
     }
 
@@ -33,6 +35,7 @@ enum CardSkin: String, CaseIterable, Identifiable {
         switch self {
         case .classic, .christmas: return Localization.shared.t("已开盖 · 取出即可使用", "Case open · ready to use")
         case .cultivation: return Localization.shared.t("宝瓶已开 · 取出即可使用", "Vial open · ready to use")
+        case .violet: return Localization.shared.t("玉匣已开 · 取出即可使用", "Casket open · ready to use")
         }
     }
 
@@ -44,6 +47,7 @@ enum CardSkin: String, CaseIterable, Identifiable {
         case .classic: return porcelain
         case .christmas: return santaRed
         case .cultivation: return vialJade
+        case .violet: return violetJade
         }
     }
 
@@ -54,6 +58,7 @@ enum CardSkin: String, CaseIterable, Identifiable {
         case .classic: colors = [Color(white: 0.56), Color(white: 0.3)]
         case .christmas: colors = [Color(red: 0.12, green: 0.42, blue: 0.25), Color(red: 0.05, green: 0.21, blue: 0.13)]
         case .cultivation: colors = [Color(red: 0.08, green: 0.13, blue: 0.30), Color(red: 0.06, green: 0.27, blue: 0.27)]
+        case .violet: colors = [Color(red: 0.16, green: 0.09, blue: 0.31), Color(red: 0.54, green: 0.28, blue: 0.59)]
         }
         return LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom)
     }
@@ -64,6 +69,7 @@ enum CardSkin: String, CaseIterable, Identifiable {
         case .classic: return Color(white: 0.17)
         case .christmas: return Color(red: 0.16, green: 0.05, blue: 0.06)
         case .cultivation: return Color(red: 0.20, green: 0.68, blue: 0.42)
+        case .violet: return Color(red: 0.77, green: 0.42, blue: 0.79)
         }
     }
 
@@ -73,6 +79,7 @@ enum CardSkin: String, CaseIterable, Identifiable {
         case .classic: return Color(red: 0.18, green: 0.78, blue: 0.66)
         case .christmas: return Color(red: 0.36, green: 0.80, blue: 0.42)
         case .cultivation: return Color(red: 0.42, green: 0.86, blue: 0.62)
+        case .violet: return Color(red: 0.80, green: 0.62, blue: 1)
         }
     }
 
@@ -83,6 +90,7 @@ enum CardSkin: String, CaseIterable, Identifiable {
         case .classic: EmptyView()
         case .christmas: SnowCap().fill(snowWhite).frame(height: 17)
         case .cultivation: Ellipse().fill(agedGold).frame(width: 46, height: 10).offset(y: -5)
+        case .violet: Ellipse().fill(roseSilver).frame(width: 46, height: 10).offset(y: -5)
         }
     }
 
@@ -91,6 +99,7 @@ enum CardSkin: String, CaseIterable, Identifiable {
         case .classic: EmptyView()
         case .christmas: StringLights(isTwinkling: isTwinkling)
         case .cultivation: MoonlitSky(isTwinkling: isTwinkling)
+        case .violet: HarpStrings(isPlaying: isTwinkling)
         }
     }
 
@@ -99,6 +108,7 @@ enum CardSkin: String, CaseIterable, Identifiable {
         case .classic: EmptyView()
         case .christmas: KnitBand().padding(.top, 12)
         case .cultivation: VineEmblem()
+        case .violet: BellEmblem()
         }
     }
 
@@ -108,6 +118,7 @@ enum CardSkin: String, CaseIterable, Identifiable {
         case .classic: Rectangle().fill(Color(white: isOpen ? 1 : 0.6)).frame(height: 1)
         case .christmas: Rectangle().fill(snowWhite).frame(height: 5)
         case .cultivation: Rectangle().fill(agedGold).frame(height: 3.5)
+        case .violet: Rectangle().fill(roseSilver).frame(height: 3.5)
         }
     }
 
@@ -117,6 +128,7 @@ enum CardSkin: String, CaseIterable, Identifiable {
         case .classic: return 16
         case .christmas: return 45
         case .cultivation: return 24.5
+        case .violet: return 33.5
         }
     }
 
@@ -125,6 +137,7 @@ enum CardSkin: String, CaseIterable, Identifiable {
         case .classic: EmptyView()
         case .christmas: CandyStripes().fill(Color(red: 0.83, green: 0.13, blue: 0.18))
         case .cultivation: Bamboo()
+        case .violet: Flute()
         }
     }
 
@@ -134,6 +147,7 @@ enum CardSkin: String, CaseIterable, Identifiable {
         case .classic: EmptyView()
         case .christmas: SantaHat().rotationEffect(.degrees(-8)).offset(x: 1, y: -11)
         case .cultivation: Topknot()
+        case .violet: VeiledLady()
         }
     }
 
@@ -142,6 +156,7 @@ enum CardSkin: String, CaseIterable, Identifiable {
         switch self {
         case .classic, .christmas: EmptyView()
         case .cultivation: SwordArray(on: on, isMoving: isMoving)
+        case .violet: SilkAndSound(on: on, isMoving: isMoving)
         }
     }
 
@@ -151,6 +166,7 @@ enum CardSkin: String, CaseIterable, Identifiable {
         case .classic: EmptyView()
         case .christmas: Snowfall(isMoving: isMoving)
         case .cultivation: SpiritMountains(isMoving: isMoving)
+        case .violet: PetalClouds(isMoving: isMoving)
         }
     }
 }

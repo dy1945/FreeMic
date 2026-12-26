@@ -308,14 +308,13 @@ struct CardSettings: View {
                 }
             }
             Section(loc.t("皮肤", "Skin")) {
-                HStack(spacing: 10) {
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(136), spacing: 10), count: 3), alignment: .leading, spacing: 14) {
                     ForEach(CardSkin.allCases) { skin in
                         SkinTile(skin: skin, photo: photo(for: skin), isSelected: skin == audio.connectCardSkin) {
                             audio.connectCardSkin = skin
                             audio.previewConnectCard()
                         }
                     }
-                    Spacer(minLength: 0)
                 }
                 .padding(.vertical, 4)
                 LabeledContent(loc.t("点选皮肤会在屏幕顶部播放一次", "Picking a skin plays it at the top of the screen")) {
