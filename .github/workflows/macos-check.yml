@@ -45,14 +45,37 @@ jobs:
       - name: Summarise
         if: failure()
         run: cat *.log | grep -E "error:" | sort -u | head -9 | while read -r l; do echo "::error::$l"; done
-  perf:
-    runs-on: macos-15
-    timeout-minutes: 25
+  brew:
+    runs-on: macos-26
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-        with: {fetch-depth: 0}
       - run: |
-          git worktree add old origin/master
-          swift build -c release 2>&1 | tail -3 & (cd old && swift build -c release 2>&1 | tail -3) & wait
-          for d in . old; do mkdir -p $d/FreeMic.app/Contents/MacOS; cp $d/.build/release/FreeMic $d/FreeMic.app/Contents/MacOS/; cp $d/Info.plist $d/FreeMic.app/Contents/; codesign -f -s - $d/FreeMic.app; done
-          python3 .github/check/perf.py
+          brew --version
+          curl -sL -o a.zip https://github.com/dy1945/FreeMic/releases/download/v0.0.9/FreeMic-v0.0.9.zip
+          SHA=$(shasum -a 256 a.zip | cut -d' ' -f1)
+          brew tap-new --no-git test/freemic
+          D=$(brew --repository test/freemic); mkdir -p $D/Casks
+          for v in plain clean; do
+            cat > $D/Casks/freemic-$v.rb <<R
+          cask "freemic-$v" do
+            version "0.0.9"
+            sha256 "$SHA"
+            url "https://github.com/dy1945/FreeMic/releases/download/v#{version}/FreeMic-v#{version}.zip"
+            name "FreeMic"
+            desc "Menu bar microphone switcher"
+            homepage "https://github.com/dy1945/FreeMic"
+            depends_on macos: ">= :ventura"
+            app "FreeMic.app"
+            $([ $v = clean ] && echo 'postflight do
+              system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{appdir}/FreeMic.app"]
+            end')
+            uninstall quit: "com.vibe.freemic"
+          end
+          R
+            echo "BREW == $v"
+            brew trust test/freemic 2>&1 | sed 's/^/BREW /' || true
+            brew install --cask test/freemic/freemic-$v 2>&1 | sed 's/^/BREW /' || true
+            echo "BREW xattr:"; xattr -l /Applications/FreeMic.app 2>&1 | sed 's/^/BREW /'
+            spctl -a -vv /Applications/FreeMic.app 2>&1 | sed 's/^/BREW spctl /'
+            brew uninstall --cask freemic-$v 2>&1 | sed 's/^/BREW /' || true
+          done

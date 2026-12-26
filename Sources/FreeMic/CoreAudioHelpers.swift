@@ -241,8 +241,9 @@ private func ca_setInput<Value>(_ id: AudioDeviceID, _ selector: AudioObjectProp
     var settable: DarwinBoolean = false
     guard AudioObjectHasProperty(id, &address),
           AudioObjectIsPropertySettable(id, &address, &settable) == noErr, settable.boolValue else { return false }
-    var value = value
-    return AudioObjectSetPropertyData(id, &address, 0, nil, UInt32(MemoryLayout<Value>.size), &value) == noErr
+    return withUnsafePointer(to: value) {
+        AudioObjectSetPropertyData(id, &address, 0, nil, UInt32(MemoryLayout<Value>.size), $0) == noErr
+    }
 }
 
 /// The device's input channels, as property elements.
