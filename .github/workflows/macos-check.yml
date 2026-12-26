@@ -1,0 +1,47 @@
+# Temporary, not meant for master.
+name: macOS check
+on:
+  push:
+    branches: [claude/project-thread-85rp5t]
+permissions:
+  contents: read
+concurrency:
+  group: v020-check
+  cancel-in-progress: true
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix: {os: [macos-26, macos-15]}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: set -o pipefail; ./build.sh 2>&1 | tee build.log
+      - run: set -o pipefail; swift test 2>&1 | tee test.log
+      - name: Virtual mic
+        continue-on-error: true
+        run: |
+          brew install --cask blackhole-2ch || true
+          sudo killall coreaudiod || true
+          sleep 6
+          FreeMic.app/Contents/MacOS/FreeMic --list
+      - name: Check
+        run: |
+          set -o pipefail
+          mkdir -p renders Tests/CheckTests && cp .github/check/CheckTests.swift Tests/CheckTests/
+          python3 - <<'P'
+          s=open('Package.swift').read()
+          i=s.rindex('    ]\n)')
+          s=s[:i].rstrip()+',\n .testTarget(name: "CheckTests", dependencies: ["FreeMic","FreeMicCore"], path: "Tests/CheckTests")\n'+s[i:]
+          open('Package.swift','w').write(s)
+          P
+          RENDER_DIR="$PWD/renders" swift test --filter CheckTests 2>&1 | tee check.log
+      - name: Print renders
+        if: always() && matrix.os == 'macos-26'
+        run: |
+          cd renders
+          for f in *.png; do echo "IMG-BEGIN $f"; base64 -b 160 -i "$f"; echo "IMG-END"; done
+      - name: Summarise
+        if: failure()
+        run: cat *.log | grep -E "error:" | sort -u | head -9 | while read -r l; do echo "::error::$l"; done
