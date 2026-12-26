@@ -21,7 +21,7 @@ private let headphoneGreen = Color(red: 0.22, green: 0.80, blue: 0.40)
 /// so the menu bar should read as a warning instead of healthy green.
 private let headphoneAmber = Color(red: 0.96, green: 0.62, blue: 0.20)
 
-/// A small, plain lock overlay (no disc/ring) marking the built-in-mic lock.
+/// A small, plain lock overlay (no disc/ring) marking that Bluetooth mics are disabled.
 /// Kept subtle on purpose; sits in the bottom-trailing corner of the glyph.
 private func lockOverlay(_ color: Color?) -> some View {
     Image(systemName: "lock.fill")
@@ -57,7 +57,7 @@ private func coloredGlyph(_ tint: Color, locked: Bool) -> NSImage {
 ///  • Bluetooth output in A2DP → green glyph; in HFP (degraded) → amber glyph.
 ///  • Built-in output, or the headset busy with its other device → default
 ///    template glyph that adapts to light/dark.
-///  • Built-in mic locked → a small lock overlay, in either case.
+///  • Bluetooth mics disabled → a small lock overlay, in either case.
 private struct MenuBarLabel: View {
     @ObservedObject var audio: AudioManager
 
@@ -110,6 +110,8 @@ struct FreeMicApp: App {
 
         // Deferred so any Bluetooth permission prompt finds the app running.
         DispatchQueue.main.async { manager.headset.activate() }
+
+        DispatchQueue.main.async { UpdateChecker.shared.start() }
 
         // 🥚 Easter egg: arm the global ⌃K → keyboard-backlight toggle. Deferred
         // to the next runloop tick so the app's Carbon event target is ready.

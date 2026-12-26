@@ -130,7 +130,7 @@ Release 里的 App 已经带图；自己从源码编译时才需要这一步，�
 
 1. 监听每个**蓝牙输入设备**的 `kAudioDevicePropertyDeviceIsRunningSomewhere`——耳机麦克风被占用（进入 HFP 通话）时为 `true`，被释放时变 `false`。
 2. 捕捉到 `true → false`（麦克风刚被放开）后，**去抖 1.8 秒**再复检，避开 HFP→A2DP 拆链抖动和会议中途的短暂静音。
-3. 仅当此刻**默认输入仍是蓝牙设备**、它**确已空闲**、且**存在内置麦克风**时，才切回内置麦克风。
+3. 仅当此刻**默认输入仍是蓝牙设备**、它**确已空闲**、且**有别的麦克风可用**时，才切回：首选麦克风优先，其次内置麦，再次其他实体麦克风。虚拟声卡和 iPhone 麦克风只有被你设为首选时才会用。
 
 因此它**与会议软件无关**，钉钉 / 飞书 / Zoom / 系统电话乃至任何占用耳机麦克风的程序都适用；整条链路只读 CoreAudio 属性，**同样无需任何权限**。该配置**默认开启**，可在设置里随时关闭（持久化在 `UserDefaults`，键 `autoRevertToBuiltInMic`）。
 
@@ -165,12 +165,16 @@ Release 里的 App 已经带图；自己从源码编译时才需要这一步，�
 | `Sources/FreeMic/DevicePhoto.swift` | 官方产品图的分层开盖动画、型号与配色 |
 | `tools/device_art.py` | 下载官方产品图并拆成图层 |
 | `Sources/FreeMic/CardSkin.swift` | 卡片皮肤：配色与贴图；加皮肤改这里 |
+| `Sources/FreeMic/CultivationSkin.swift` | 「凡人修仙」皮肤的贴图 |
 | `Sources/FreeMic/HeadsetLink.swift` | 直连华为耳机：何时连接、重试、状态发布与诊断报告 |
 | `Sources/FreeMic/HeadsetChannel.swift` | 蓝牙数据通道（IOBluetooth RFCOMM）的收发 |
 | `Sources/FreeMic/HeadsetHUD.swift` | 在耳机上切换降噪时的反馈胶囊 |
 | `Sources/FreeMic/FreeBudsText.swift` | 降噪模式 / 手势的中英文名称 |
+| `Sources/FreeMic/LoginItem.swift` | 登录时自动启动（`SMAppService`） |
+| `Sources/FreeMic/UpdateChecker.swift` | 每天查询一次 GitHub Release |
+| `Sources/FreeMicCore/` | 选哪个麦克风、版本号比较的规则，不依赖系统框架 |
 | `Sources/FreeBudsKit/` | 华为耳机协议的解析与会话逻辑，不依赖系统框架 |
-| `Tests/FreeBudsKitTests/` | 协议测试（`swift test`，需要 Xcode） |
+| `Tests/` | 协议与规则测试（`swift test`，需要 Xcode） |
 | `icon_build/MakeIcon.swift` | 用 CoreGraphics 生成 App 图标与菜单栏模板图的脚本 |
 | `Resources/AppIcon.icns` | 打包进 `.app` 的应用图标 |
 | `Info.plist` / `build.sh` | 打包成 `.app` 的配置与脚本 |

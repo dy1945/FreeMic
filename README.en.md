@@ -130,7 +130,7 @@ It doesn't identify specific apps (fragile and requires per-app adaptation); it 
 
 1. It listens to `kAudioDevicePropertyDeviceIsRunningSomewhere` on every **Bluetooth input device** — `true` while the headset mic is in use (an HFP call), `false` once released.
 2. On a `true → false` transition (the mic was just released), it **debounces 1.8s** and re-checks, to ride out HFP→A2DP teardown jitter and brief mid-meeting mutes.
-3. It only reverts when the **default input is still a Bluetooth device**, that device is **genuinely idle**, and a **built-in mic exists**.
+3. It only reverts when the **default input is still a Bluetooth device**, that device is **genuinely idle**, and there is **another mic to use**: the preferred mic first, then the built-in one, then any other physical mic. Virtual devices and iPhone mics are only used if you make them the preferred mic.
 
 So it's **conferencing-app-agnostic** — works with any app that grabs the headset mic; the whole path only reads CoreAudio properties, so it likewise **needs no permission**. It's **on by default** and can be toggled off in Settings (persisted in `UserDefaults`, key `autoRevertToBuiltInMic`).
 
@@ -171,8 +171,11 @@ So it's **conferencing-app-agnostic** — works with any app that grabs the head
 | `Sources/FreeMic/HeadsetChannel.swift` | The Bluetooth data channel (IOBluetooth RFCOMM) |
 | `Sources/FreeMic/HeadsetHUD.swift` | Pill confirming noise control switched on the buds |
 | `Sources/FreeMic/FreeBudsText.swift` | Localized names for noise-control modes and gestures |
+| `Sources/FreeMic/LoginItem.swift` | Launch at login (`SMAppService`) |
+| `Sources/FreeMic/UpdateChecker.swift` | Asks GitHub for the latest release once a day |
+| `Sources/FreeMicCore/` | Rules for choosing a mic and comparing versions, no system frameworks |
 | `Sources/FreeBudsKit/` | Huawei headset protocol: parsing and session logic, no system frameworks |
-| `Tests/FreeBudsKitTests/` | Protocol tests (`swift test`, needs Xcode) |
+| `Tests/` | Protocol and rule tests (`swift test`, needs Xcode) |
 | `icon_build/MakeIcon.swift` | Script generating the app icon + menu-bar template via CoreGraphics |
 | `Resources/AppIcon.icns` | App icon bundled into the `.app` |
 | `Info.plist` / `build.sh` | Config and script for packaging the `.app` |
