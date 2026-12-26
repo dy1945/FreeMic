@@ -2,70 +2,156 @@
 
 **English** · [中文](README.md)
 
-A clean, fresh-styled macOS menu bar utility: see your current Bluetooth headphones and every input device, and switch the microphone input in one click (including back to the built-in mic).
+**Keep your Bluetooth headphones sounding good during calls.** FreeMic is a free, open-source macOS menu bar app: it leaves the microphone to your Mac so the headset stays in high-quality mode, and when an app grabs the Bluetooth mic, it tells you which one.
 
-![menubar app](https://img.shields.io/badge/macOS-13%2B-mint) ![swift](https://img.shields.io/badge/Swift-SwiftUI-orange)
+[![Release](https://img.shields.io/github/v/release/dy1945/FreeMic?color=2ec4a6)](https://github.com/dy1945/FreeMic/releases/latest) ![macOS 13+](https://img.shields.io/badge/macOS-13%2B-2ec4a6) ![Universal](https://img.shields.io/badge/Apple%20Silicon%20%2B%20Intel-2ec4a6) [![MIT](https://img.shields.io/badge/license-MIT-2ec4a6)](LICENSE)
+
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/4e2a5ef6-8af3-46f1-8de1-ee0c40432d0a" width="300" align="middle" alt="The FreeMic menu bar panel: headset battery, noise control and input devices">
+  &nbsp;&nbsp;
+  <img src="https://github.com/user-attachments/assets/a9b76553-e5db-405c-aedb-d931b463c75f" width="373" align="middle" alt="The card that drops from the notch when headphones connect">
+</p>
 
 ## The problem it solves
 
 A Bluetooth headset has two mutually exclusive modes:
 
-- **A2DP**: one-way, high-bitrate stereo output — great for music/video, but **no microphone**.
-- **HFP / SCO** (hands-free): two-way, the headset mic works, but the whole link is forced down to **mono, 8–16 kHz telephone-grade bitrate** — and the *output* quality collapses with it, sounding muffled.
+| Mode | Sound | Headset mic |
+|------|-------|-------------|
+| **A2DP** | High-bitrate stereo | Unavailable |
+| **HFP / SCO** (calls) | Mono, 8–16 kHz telephone quality | Available |
 
-That's the trap: **the moment any app activates the headset mic** (video meetings and voice calls being the classic cases), macOS forces the headset from A2DP into HFP and audio quality instantly degrades — and **after the call, the system often doesn't switch back**, so you're stuck with muffled sound until you go dig through Sound settings.
+As soon as an app opens the headset mic (video meetings and voice calls are the classic cases), macOS switches the whole headset to HFP, and **everything you hear turns muffled too**. After the call, the system often doesn't switch back.
 
-FreeMic's idea is simple: **keep the mic input on the built-in microphone so the Bluetooth headset always stays in high-quality A2DP output**. One click toggles between the headset mic and the built-in mic — join meetings normally without sacrificing audio quality.
+FreeMic picks up your voice with the built-in mic (or your USB mic) and leaves the headset to playback, so it stays in A2DP.
+
+## Install
+
+1. Download the latest zip from [Releases](https://github.com/dy1945/FreeMic/releases/latest), unzip it and drag `FreeMic.app` into Applications.
+2. macOS blocks the first launch because FreeMic isn't notarized by Apple. Double-click it once, then go to `System Settings → Privacy & Security` and click “Open Anyway”. On macOS 14 and earlier you can also right-click the app → “Open”.
+
+Or allow it from Terminal:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/FreeMic.app
+```
+
+Requires macOS 13 or later, on Apple Silicon or Intel.
+
+> The preferred mic, launch at login, update check and Cultivation skin aren't in a release yet. To try them now, [build from source](#build-from-source).
 
 ## Features
 
-- 🎧 Shows the current **Bluetooth headphones** used for output, with connection status (green dot = connected)
-- 🎙 Lists every **input device** (built-in mic / Bluetooth headset mic / external), click to switch; the active one is checked
-- 🔒 **Disable Bluetooth Mic**: once on, **any time** the input becomes a Bluetooth mic it's **immediately** pulled back to your preferred mic — eliminating HFP at the source so the headset always stays in high-quality A2DP. Stronger than auto-revert (proactive and instant, doesn't wait for the call to end). While on, Bluetooth mics are **greyed out and locked** (other mics can still be picked) and it takes over the auto-revert toggle (off by default, opt-in)
-- ⭐ **Preferred mic**: if you use a USB mic, pick it in Settings and FreeMic goes to it instead of the built-in one when it leaves a Bluetooth mic, and again when you plug it back in. The default, Automatic, puts the built-in mic first, and uses another physical mic on Macs without one (such as a Mac mini)
-- 🤖 **Auto-revert after calls**: when the Bluetooth headset mic is released (video meeting / call ends), the input automatically switches back to your preferred mic, returning the headset to high-quality A2DP — **app-agnostic**, works with any conferencing app or system call (on by default, can be turned off in Settings)
-- 🚦 **A2DP / HFP awareness**: see at a glance whether the headset is in **A2DP high-quality** or **HFP call mode** (degraded) — the header status line plus the menu-bar glyph (green = A2DP, amber = HFP). Detection combines the CoreAudio output sample rate (telephony rates mean call mode) with the Bluetooth mic's running state, so one signal covers the other. Call mode caused by **another device** (e.g. a phone call on dual-connected buds, with nothing on the Mac using the mic or playing) shows as "In a call on another device" instead of a warning
-- 🔍 **Offender attribution**: when an app opens the Bluetooth mic *directly* — bypassing the default-input lock, as some meeting / voice apps do — an amber banner **names the culprit** (via the macOS 12+ AudioProcessObject API), optionally as a system notification (on by default; the permission prompt only appears on the first real event). A "last mic grab" note stays behind afterwards so you can settle the score later
-- 🎉 **Connect card (à la FreeBuds lid-open pop-up)**: the moment a Bluetooth headphone connects, a black card grows out of the notch: the charging case flips open, both buds pop out and hover, and the Left / Right / Case battery rings sweep up with counting numbers. Hover pauses it, a click dismisses it, and it shrinks back into the notch after ~6s. Over-ear headphones get a headphones glyph instead; devices that only report one combined level (most FreeBuds) show a single ring. Click the headphone icon at the top-left of the panel to replay it anytime (on by default, can be turned off in Settings)
-- 🎄 **Card skins**: change the card's look in Settings → Connect Card; Original, Christmas and Cultivation (a jade-vial case, bamboo-sword buds and circling flying swords, all drawn from scratch) so far. Original can show the official product photo of FreeBuds Pro 5 / FreeClip 2 in your colour, see [Official product photos](#official-product-photos-when-building-from-source)
-- 🔗 **FreeBuds direct link (prototype)**: talks to the headset over its own Bluetooth data channel to read exact left / right / case battery and charging state, noise-control mode, gesture settings, and the other device it's connected to. Opening the lid shows "Case open" on the card with a line of gesture hints; switching noise control on the buds pops up a confirmation at the top of the screen. **Read-only** — it never changes a headset setting. Off by default; switch it on in Settings → Headset & Gestures, which asks for Bluetooth permission the first time. For Huawei headsets with FreeBuds / FreeClip / FreeLace in their name
-- 🏝️ **Dynamic Island volume HUD**: when you change the volume, a pill drops from the top of the screen (notch / Dynamic Island area) showing the current **output device name** and volume (**progress bar + percentage**), auto-dismissing after ~1.6s. A single reused window, event-driven, intentionally lightweight (on by default, can be turned off in Settings)
-- 🌐 **中文 / English UI**: follows the system language by default, switchable on the fly via "语言 / Language" in Settings
-- 🔄 **Auto-refresh** when devices are plugged/unplugged or the system switches devices (CoreAudio listeners, no manual refresh needed)
-- 🚀 **Launch at login**: one switch in Settings
-- ⬆️ **Update check**: asks GitHub once a day whether there's a new version and says so in the panel; you download it yourself, nothing is installed automatically (on by default, can be turned off in Settings). This is FreeMic's only network request
-- 🪶 Lives in the menu bar with no Dock icon (`LSUIElement`); pure system APIs, zero third-party dependencies
-- 🥚 **Easter egg**: global hotkeys to play with the Mac keyboard backlight, with a little pill at the top and no permissions required — `Control + K` toggles on/off (always turns on at minimum brightness), `Control + Option + =` (the "+" key) brightens and `Control + Option + -` dims (20% per step; the =/- keys steer clear of Magnet's ⌃⌥ + arrows; while on, ⌃K no longer deletes to the end of the line in text fields and terminals, so they can be turned off in Settings)
+### 🎙 Protect the sound
 
-## Build & run
+- **One-click mic switching**: the panel lists every input device; click one to use it.
+- **Auto-revert after calls**: when the headset mic is released, the input goes back to your preferred mic. Works with any conferencing app or system call (on by default).
+- **Disable Bluetooth mic**: switches away the moment the input becomes a Bluetooth mic, without waiting for the call to end. Other mics can still be picked (off by default).
+- **Preferred mic**: pick your USB mic and FreeMic returns to it when you plug it back in. The default, Automatic, puts the built-in mic first and uses another physical mic on Macs without one (such as a Mac mini).
 
-Requires a Swift toolchain (Xcode or Command Line Tools both work):
+### 🔍 See who's using the mic
+
+- **Names the app**: some meeting apps bypass the system setting and open the Bluetooth mic directly. FreeMic shows the app's name in the panel, can send a notification, and keeps a “last mic grab” note afterwards.
+- **Sound quality at a glance**: a green menu bar icon means A2DP, amber means HFP call mode. A call on your phone shows as “In a call on another device” instead of a warning.
+
+### 🎧 Connect card
+
+When headphones connect, a card drops from the notch: the case flips open, the buds rise and the battery rings fill up. Hover to pause, click to dismiss; it goes away after about 6 seconds. Headsets that only report one combined level show a single ring, and over-ear headphones get a headphones icon.
+
+<p align="center">
+  <img src="docs/images/connect-card.gif" width="400" alt="The opening animation in the Cultivation skin">
+</p>
+
+Change its look in Settings → Connect Card, with Original, Christmas and Cultivation skins:
+
+<p align="center">
+  <img src="docs/images/skins-en.png" width="460" alt="Three card skins: Original, Christmas and Cultivation">
+</p>
+
+Original can also show the official product photo of FreeBuds Pro 5 and FreeClip 2, in your colour:
+
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/ca2da13c-d4f3-4742-9bfc-0579fe6da45c" width="420" alt="Picking a FreeBuds Pro 5 or FreeClip 2 colour in Settings">
+</p>
+
+### 🔗 FreeBuds direct link (prototype)
+
+Reads the exact left / right / case battery, noise-control mode, gesture settings and the other connected device from FreeBuds / FreeClip / FreeLace headsets, and confirms at the top of the screen when you switch noise control on the buds. **Read-only**: it never changes a headset setting. Off by default; switch it on in Settings → Headset & Gestures, which asks for Bluetooth permission the first time.
+
+AirPods and other headsets use the battery level macOS reports and don't need this.
+
+### ✨ Also
+
+- **Volume HUD**: shows the output device and volume at the top of the screen (can be turned off).
+- **Launch at login**: in Settings → General.
+- **Update check**: asks GitHub once a day and tells you about new versions; never installs by itself (can be turned off).
+- **中文 / English UI**: follows the system language, or pick one in Settings.
+- **Keyboard-light easter egg**: `⌃K` toggles the keyboard backlight, `⌃⌥=` brightens and `⌃⌥-` dims. While it's on, `⌃K` no longer deletes to the end of the line in text fields and terminals; you can turn it off in Settings.
+
+## Privacy and permissions
+
+- **No recording, no microphone permission**: FreeMic only reads and switches the system's audio devices.
+- **Bluetooth permission** is requested only if you switch on the FreeBuds direct link, and notification permission only the first time there's something to report.
+- **The only network request** is the update check, which you can turn off.
+- Pure system APIs, no third-party dependencies.
+
+## Build from source
+
+Requires Xcode or the Command Line Tools:
 
 ```bash
-./build.sh          # compile + package into FreeMic.app (arm64 + x86_64 universal binary)
-open FreeMic.app    # launch; the icon appears in the menu bar
+./build.sh          # compile and package FreeMic.app (arm64 + x86_64)
+open FreeMic.app    # the icon appears in the menu bar
 ```
 
-Debug device detection (prints to the command line, no UI):
+A build of your own opens without a warning. To debug device detection, print what FreeMic sees:
 
 ```bash
 FreeMic.app/Contents/MacOS/FreeMic --list
 ```
 
-## Install & first launch
+### Official product photos (when building from source)
 
-A `FreeMic.app` you built yourself can be `open`ed directly. But a build **downloaded from the internet** is only **ad-hoc signed** (no Apple notarization), so Gatekeeper blocks the first launch ("cannot verify the developer"). Allow it one of two ways:
+```bash
+uv run tools/device_art.py   # downloads from Huawei's site and cuts the layers into Resources/DeviceArt/
+./build.sh
+```
 
-- **Right-click** the app → **Open** → click "Open" in the dialog; or go to `System Settings → Privacy & Security → Open Anyway`
-- Or run in Terminal: `xattr -dr com.apple.quarantine /path/to/FreeMic.app`
+The released app already includes them; this is only for building from source, as the photos aren't in the repository. Without them the card uses its own drawings. The photos come from publicly available material (Huawei's website) and are © Huawei.
 
-> For a zero-warning double-click experience you need an Apple Developer account ($99/yr) for **Developer ID signing + notarization** — `build.sh` has a commented template for those steps at the end. No App Store needed.
+## How it works
 
-## Launch at login (optional)
+<details>
+<summary><b>How it knows the call ended</b></summary>
 
-Put `FreeMic.app` in the Applications folder and turn on Settings → General → “Launch at login”. You can also manage it in `System Settings → General → Login Items`.
+<br>
 
-## Structure
+It doesn't identify specific apps (fragile and requires per-app adaptation); it listens to the audio session state directly:
+
+1. It listens to `kAudioDevicePropertyDeviceIsRunningSomewhere` on every **Bluetooth input device** — `true` while the headset mic is in use (an HFP call), `false` once released.
+2. On a `true → false` transition (the mic was just released), it **debounces 1.8s** and re-checks, to ride out HFP→A2DP teardown jitter and brief mid-meeting mutes.
+3. It only reverts when the **default input is still a Bluetooth device**, that device is **genuinely idle**, and there is **another mic to use**: the preferred mic first, then the built-in one, then any other physical mic. Virtual devices and iPhone mics are only used if you make them the preferred mic.
+
+So it's **conferencing-app-agnostic** — works with any app that grabs the headset mic; the whole path only reads CoreAudio properties, so it likewise **needs no permission**. It's **on by default** and can be toggled off in Settings (persisted in `UserDefaults`, key `autoRevertToBuiltInMic`).
+
+</details>
+
+<details>
+<summary><b>Limits of the FreeBuds direct link</b></summary>
+
+<br>
+
+- The protocol is undocumented and reverse-engineered by the community, so a firmware update may break it. When it can't be read, battery falls back to what macOS reports.
+- It only works while the headset is **already connected to this Mac and is the current output**. FreeMic never connects the headset itself, so it can't pull it away from your phone.
+- Play / pause and track gestures reach the Mac as media keys, not over the data channel, so there's no feedback for them. Volume gestures are covered by the volume HUD.
+- If something's off, copy the diagnostics from Settings → Headset & Gestures. They contain the raw data the headset sent, without the names or addresses of paired devices.
+
+</details>
+
+<details>
+<summary><b>Code structure</b></summary>
+
+<br>
 
 | File | Role |
 |------|------|
@@ -78,6 +164,7 @@ Put `FreeMic.app` in the Applications folder and turn on Settings → General �
 | `Sources/FreeMic/DevicePhoto.swift` | Opening animation for the official photos; models and colours |
 | `tools/device_art.py` | Downloads the official photos and cuts them into layers |
 | `Sources/FreeMic/CardSkin.swift` | Card skins: colours and artwork; add skins here |
+| `Sources/FreeMic/CultivationSkin.swift` | Artwork for the Cultivation skin |
 | `Sources/FreeMic/ConnectCard.swift` | Headphone connect card (case opens, buds pop out, battery rings) |
 | `Sources/FreeMic/Localization.swift` | Lightweight in-code 中文 / English string table |
 | `Sources/FreeMic/HeadsetLink.swift` | Direct link to Huawei headsets: when to connect, retries, state, diagnostics report |
@@ -93,35 +180,7 @@ Put `FreeMic.app` in the Applications folder and turn on Settings → General �
 | `Resources/AppIcon.icns` | App icon bundled into the `.app` |
 | `Info.plist` / `build.sh` | Config and script for packaging the `.app` |
 
-## Notes
-
-Switching the default input device uses the public CoreAudio API and does not capture audio, so **no microphone permission is required**. Only the FreeBuds direct link needs Bluetooth permission, and it isn't requested unless you switch that on.
-
-### How auto-revert detects "the call ended"
-
-It doesn't identify specific apps (fragile and requires per-app adaptation); it listens to the audio session state directly:
-
-1. It listens to `kAudioDevicePropertyDeviceIsRunningSomewhere` on every **Bluetooth input device** — `true` while the headset mic is in use (an HFP call), `false` once released.
-2. On a `true → false` transition (the mic was just released), it **debounces 1.8s** and re-checks, to ride out HFP→A2DP teardown jitter and brief mid-meeting mutes.
-3. It only reverts when the **default input is still a Bluetooth device**, that device is **genuinely idle**, and there is **another mic to use**: the preferred mic first, then the built-in one, then any other physical mic. Virtual devices and iPhone mics are only used if you make them the preferred mic.
-
-So it's **conferencing-app-agnostic** — works with any app that grabs the headset mic; the whole path only reads CoreAudio properties, so it likewise **needs no permission**. It's **on by default** and can be toggled off in Settings (persisted in `UserDefaults`, key `autoRevertToBuiltInMic`).
-
-### Official product photos (when building from source)
-
-```bash
-uv run tools/device_art.py   # downloads from Huawei's site and cuts the layers into Resources/DeviceArt/
-./build.sh
-```
-
-The released app already includes them; this is only for building from source, as the photos aren't in the repository. Without them the card uses its own drawings. The photos come from publicly available material (Huawei's website) and are © Huawei.
-
-### Limits of the FreeBuds direct link
-
-- The protocol is undocumented and reverse-engineered by the community, so a firmware update may break it. When it can't be read, battery falls back to what macOS reports.
-- It only works while the headset is **already connected to this Mac and is the current output**. FreeMic never connects the headset itself, so it can't pull it away from your phone.
-- Play / pause and track gestures reach the Mac as media keys, not over the data channel, so there's no feedback for them. Volume gestures are covered by the volume HUD.
-- If something's off, copy the diagnostics from Settings → Headset & Gestures. They contain the raw data the headset sent, without the names or addresses of paired devices.
+</details>
 
 ## Thanks and sources
 
