@@ -111,6 +111,14 @@ func ca_transportType(_ id: AudioDeviceID) -> UInt32 {
     return t
 }
 
+/// Devices that may carry no sound of their own (virtual, aggregate) or belong
+/// to a phone (Continuity). Fine if the user picks one, not as a guess.
+func ca_isLastResortInput(_ transport: UInt32) -> Bool {
+    [kAudioDeviceTransportTypeVirtual, kAudioDeviceTransportTypeAggregate, kAudioDeviceTransportTypeAutoAggregate,
+     kAudioDeviceTransportTypeContinuityCaptureWired, kAudioDeviceTransportTypeContinuityCaptureWireless]
+        .contains(transport)
+}
+
 /// Registers a main-queue listener for a system-object property change.
 func ca_addSystemListener(_ selector: AudioObjectPropertySelector,
                           _ handler: @escaping () -> Void) {
