@@ -48,6 +48,8 @@ final class AudioManager: ObservableObject {
     @Published var battery = BatteryReading()
     private let batteryQueue = DispatchQueue(label: "com.vibe.freemic.battery", qos: .utility)
     private var batteryTimer: Timer?
+    /// Minutes since the headphone connected.
+    private var batteryTicks = 0
     /// Throttle for battery reads: the `system_profiler` fallback spawns a
     /// subprocess, so device-change bursts must not each trigger one.
     private var batteryReadInFlight = false
@@ -236,10 +238,9 @@ final class AudioManager: ObservableObject {
         ca_addSystemListener(kAudioHardwarePropertyDefaultInputDevice) { [weak self] in self?.scheduleRefresh() }
         ca_addSystemListener(kAudioHardwarePropertyDefaultOutputDevice) { [weak self] in self?.scheduleRefresh() }
 
-        // Battery changes slowly; a light periodic poll keeps the badge fresh.
-        batteryTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
-            self?.refreshBattery(force: true)
-        }
+        let timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in self?.pollBattery() }
+        timer.tolerance = 15    // lets macOS combine the wake-up with others
+        batteryTimer = timer
     }
 
     deinit { batteryTimer?.invalidate() }
@@ -286,6 +287,16 @@ final class AudioManager: ObservableObject {
         muter.sync(inputDevices, currentID: currentInputID)
         recomputeProfile()
         refreshBattery()
+    }
+
+    /// Keeps the badge roughly fresh. Reading most headsets starts a
+    /// `system_profiler`, which is far more work than anything else done in the
+    /// background, so that's every 5 minutes; opening the panel reads again. A
+    /// headset without a level yet gets a few early retries.
+    private func pollBattery() {
+        guard outputIsBluetooth else { return }
+        batteryTicks += 1
+        if batteryTicks % 5 == 0 || (battery.isEmpty && batteryTicks <= 3) { refreshBattery(force: true) }
     }
 
     /// Refreshes the Bluetooth battery reading. Clears it immediately when the
@@ -383,6 +394,7 @@ final class AudioManager: ObservableObject {
         }
         guard current != lastBluetoothOutput else { return }
         connectCardWasSkipped = false
+        batteryTicks = 0
         if let name = current {
             guard didInitialRefresh, connectCardEnabled else { return }
             connectCardWasSkipped = !connectCard.show(deviceName: name, battery: BatteryReading(), skin: connectCardSkin,

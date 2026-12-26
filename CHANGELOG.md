@@ -8,6 +8,8 @@
   **Global shortcuts**: record your own in Settings → Shortcuts to mute or unmute the mic, switch to the next one, or toggle “Disable Bluetooth mic”, each confirmed at the top of the screen. None are set by default, and no permission is needed.
 - 🔇 **静音麦克风**：一次静音所有麦克风，会议软件选了别的麦克风也有效；面板里也有开关，静音时菜单栏图标带标记。退出 FreeMic 时恢复，异常退出则在下次启动时恢复。虚拟声卡和 iPhone 麦克风只在正被选用时静音。
   **Mute mic** silences every mic at once, so it works even if a meeting app uses another one. There's a switch in the panel too, and the menu-bar icon shows it. It ends when FreeMic quits, or on the next launch after a crash. Virtual devices and iPhone mics are muted only while selected.
+- 🪶 **后台更省电**：耳机电量从每分钟读一次改为每 5 分钟一次，打开面板时会再读。多数耳机的电量要靠启动系统工具 `system_profiler` 读取，这是常驻时最大的开销。
+  **Lighter in the background**: headphone battery is read every 5 minutes instead of every minute, and again when the panel opens. For most headsets that means launching `system_profiler`, the biggest cost while idle.
 - 💡 键盘灯快捷键的开关移到了设置 → 快捷键。
   The keyboard-light hotkeys' switch moved to Settings → Shortcuts.
 

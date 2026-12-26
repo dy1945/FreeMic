@@ -76,6 +76,10 @@ struct PopoverView: View {
         }
         .padding(16)
         .frame(width: 300)
+        // The panel was opened. Reads are throttled, so other windows don't matter.
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
+            audio.refreshBattery()
+        }
         .animation(.easeInOut(duration: 0.2), value: audio.headphoneProfile)
     }
 
