@@ -2,6 +2,7 @@ import SwiftUI
 import CoreAudio
 import AudioToolbox
 import FreeBudsKit
+import FreeMicCore
 import UserNotifications
 
 /// Bluetooth output profile, inferred from CoreAudio signals. The headset is
@@ -19,11 +20,13 @@ enum HeadphoneProfile: Equatable {
 /// Observable model that mirrors the system audio state and drives the UI.
 /// All mutations happen on the main thread (UI calls + main-queue CoreAudio listeners).
 final class AudioManager: ObservableObject {
-    struct Device: Identifiable, Equatable {
+    struct Device: Identifiable, Equatable, Microphone {
         let id: AudioDeviceID
+        let uid: String
         let name: String
         let isBuiltIn: Bool
         let isBluetooth: Bool
+        let isLastResort: Bool
     }
 
     /// Current default *output* device (what we report as the "headphone").
@@ -62,15 +65,25 @@ final class AudioManager: ObservableObject {
     @Published var currentInputID: AudioDeviceID = 0
 
     /// Setting: after a Bluetooth headset's mic is released (e.g. a video meeting
-    /// ends), automatically switch the default input back to the built-in mic so
+    /// ends), automatically switch the default input back to the preferred mic so
     /// the headset returns to high-quality A2DP output. Persisted; defaults ON.
     @Published var autoRevertEnabled: Bool {
         didSet { UserDefaults.standard.set(autoRevertEnabled, forKey: Self.autoRevertKey) }
     }
 
-    /// Set briefly when an automatic revert just happened, so the panel can show
-    /// a light confirmation note. Self-clears.
-    @Published var autoRevertNotice: Bool = false
+    /// The mic an automatic revert just switched to, so the panel can show a
+    /// light confirmation note. Self-clears.
+    @Published var autoRevertNotice: String?
+
+    /// Setting: the mic to use instead of a Bluetooth one; nil means automatic
+    /// (built-in, else another physical mic). Persisted.
+    @Published private(set) var preferredMic: PreferredMic?
+    private static let preferredMicUIDKey = "preferredMicUID"
+    private static let preferredMicNameKey = "preferredMicName"
+    /// Whether it was connected on the last refresh, to notice it coming back.
+    private var preferredWasConnected = false
+    /// False until the first refresh: what's connected at launch isn't news.
+    private var didFindInputs = false
 
     private static let autoRevertKey = "autoRevertToBuiltInMic"
     private var noticeHideWork: DispatchWorkItem?
@@ -191,6 +204,9 @@ final class AudioManager: ObservableObject {
         }
         autoRevertEnabled = defaults.bool(forKey: Self.autoRevertKey)
         lockBuiltInMic = defaults.bool(forKey: Self.lockKey)   // absent → false
+        if let name = defaults.string(forKey: Self.preferredMicNameKey) {
+            preferredMic = PreferredMic(uid: defaults.string(forKey: Self.preferredMicUIDKey) ?? "", name: name)
+        }
         if defaults.object(forKey: Self.hfpNotifyKey) == nil {
             defaults.set(true, forKey: Self.hfpNotifyKey)      // default ON
         }
@@ -248,12 +264,15 @@ final class AudioManager: ObservableObject {
                 let t = ca_transportType(id)
                 return Device(
                     id: id,
+                    uid: ca_uid(id),
                     name: ca_name(id),
                     isBuiltIn: t == kAudioDeviceTransportTypeBuiltIn,
-                    isBluetooth: isBluetooth(t))
+                    isBluetooth: isBluetooth(t),
+                    isLastResort: ca_isLastResortInput(t))
             }
         reconcileRunningMonitors()
         reconcileProfileMonitor(outID)
+        handlePreferredMicTransition()
         enforceLockIfNeeded()
         recomputeProfile()
         refreshBattery()
@@ -386,10 +405,41 @@ final class AudioManager: ObservableObject {
     func selectInput(_ id: AudioDeviceID) {
         pendingRevert?.cancel()
         noticeHideWork?.cancel()
-        autoRevertNotice = false
+        autoRevertNotice = nil
         if ca_setDefaultInput(id) {
             currentInputID = id
         }
+    }
+
+    // MARK: - Preferred mic
+
+    /// The preferred mic, while it's connected.
+    var preferredInput: Device? { preferredMic?.find(in: inputDevices) }
+
+    /// Remembers the mic to use instead of a Bluetooth one (nil: automatic), and
+    /// switches to it right away.
+    func setPreferredMic(_ mic: PreferredMic?) {
+        preferredMic = mic
+        UserDefaults.standard.set(mic?.uid, forKey: Self.preferredMicUIDKey)
+        UserDefaults.standard.set(mic?.name, forKey: Self.preferredMicNameKey)
+        preferredWasConnected = preferredInput != nil
+        switchToPreferredMic()
+    }
+
+    /// Goes back to the preferred mic when it's plugged in again. Only then, so a
+    /// mic picked by hand in the meantime isn't fought over.
+    private func handlePreferredMicTransition() {
+        let isConnected = preferredInput != nil
+        if didFindInputs, isConnected, !preferredWasConnected { switchToPreferredMic() }
+        preferredWasConnected = isConnected
+        didFindInputs = true
+    }
+
+    /// Leaves a mic that's in use alone, so a call isn't cut over midway.
+    private func switchToPreferredMic() {
+        guard let mic = preferredInput, mic.id != currentInputID,
+              !ca_isRunningSomewhere(currentInputID) else { return }
+        selectInput(mic.id)
     }
 
     // MARK: - Auto-revert (Plan B: detect mic release on the Bluetooth input)
@@ -627,17 +677,17 @@ final class AudioManager: ObservableObject {
               current.isBluetooth else { return }
         // …that is genuinely idle now (a new call may have started during the wait)…
         guard !ca_isRunningSomewhere(currentInputID) else { return }
-        // …and a built-in mic exists to fall back to.
-        guard let builtIn = builtInInput, builtIn.id != currentInputID else { return }
+        // …and there's another mic to fall back to.
+        guard let target = fallbackMic(in: inputDevices, preferred: preferredMic) else { return }
 
-        selectInput(builtIn.id)
-        flashAutoRevertNotice()
+        selectInput(target.id)
+        flashAutoRevertNotice(target.name)
     }
 
-    private func flashAutoRevertNotice() {
-        autoRevertNotice = true
+    private func flashAutoRevertNotice(_ name: String) {
+        autoRevertNotice = name
         noticeHideWork?.cancel()
-        let work = DispatchWorkItem { [weak self] in self?.autoRevertNotice = false }
+        let work = DispatchWorkItem { [weak self] in self?.autoRevertNotice = nil }
         noticeHideWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 8, execute: work)
     }
@@ -704,30 +754,20 @@ final class AudioManager: ObservableObject {
                        symbol: outputSymbolName)
     }
 
-    // MARK: - Lock to built-in mic (never use a Bluetooth mic)
-
-    /// Where lock mode pins the input: the built-in mic, else the first
-    /// non-Bluetooth input (handles Macs without an internal mic).
-    var lockTargetInput: Device? {
-        builtInInput ?? inputDevices.first { !$0.isBluetooth }
-    }
+    // MARK: - Lock (never use a Bluetooth mic)
 
     /// If lock mode is on and the current input is a Bluetooth mic, immediately
-    /// switch back to the lock target. Returns true if it switched.
+    /// switch to the fallback mic — any other mic at all, if need be. Returns true if it switched.
     @discardableResult
     private func enforceLockIfNeeded() -> Bool {
         guard lockBuiltInMic else { return false }
         guard let current = inputDevices.first(where: { $0.id == currentInputID }),
               current.isBluetooth else { return false }
-        guard let target = lockTargetInput, target.id != currentInputID else { return false }
+        guard let target = fallbackMic(in: inputDevices, preferred: preferredMic, allowingLastResort: true)
+        else { return false }
         selectInput(target.id)
-        flashAutoRevertNotice()
+        flashAutoRevertNotice(target.name)
         return true
-    }
-
-    /// The built-in microphone, if present — used by the one-click shortcut.
-    var builtInInput: Device? {
-        inputDevices.first { $0.isBuiltIn }
     }
 
     private func isBluetooth(_ t: UInt32) -> Bool {
@@ -736,8 +776,10 @@ final class AudioManager: ObservableObject {
 
     /// Prints the current state to stdout — used by the `--list` debug flag.
     func printDebug() {
-        print("Lock built-in : \(lockBuiltInMic ? "on" : "off")")
+        print("BT mic lock   : \(lockBuiltInMic ? "on" : "off")")
         print("Auto-revert   : \(autoRevertEnabled ? "on" : "off")")
+        let preferred = preferredMic.map { $0.name + (preferredInput == nil ? " (not connected)" : "") }
+        print("Preferred mic : \(preferred ?? "automatic")")
         let outID = ca_defaultDevice(kAudioHardwarePropertyDefaultOutputDevice)
         let vol = ca_outputVolume(outID).map { "\(Int(($0 * 100).rounded()))%" } ?? "n/a"
         print("Output device : \(ca_name(outID))  (bluetooth=\(isBluetooth(ca_transportType(outID))) volume=\(vol))")
@@ -782,7 +824,7 @@ final class AudioManager: ObservableObject {
             print("  \(mark) \(ca_name(d))  (builtin=\(t == kAudioDeviceTransportTypeBuiltIn) bt=\(bt) running=\(running))")
             // The smoking gun: a Bluetooth mic that's *running* while NOT the system
             // default input means some app opened it directly. That alone forces the
-            // headset into HFP (low-quality output) — and the built-in-mic lock, which
+            // headset into HFP (low-quality output) — and the Bluetooth-mic lock, which
             // only governs the *default* input, can't prevent it. Name the process.
             if bt, running, d != inID {
                 let users = audioProcessesRunningInput(on: d)
