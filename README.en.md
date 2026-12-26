@@ -21,8 +21,9 @@ FreeMic's idea is simple: **keep the mic input on the built-in microphone so the
 
 - 🎧 Shows the current **Bluetooth headphones** used for output, with connection status (green dot = connected)
 - 🎙 Lists every **input device** (built-in mic / Bluetooth headset mic / external), click to switch; the active one is checked
-- 🔒 **Disable Bluetooth Mic**: once on, **any time** the input becomes a Bluetooth mic it's **immediately** pulled back to the built-in mic — eliminating HFP at the source so the headset always stays in high-quality A2DP. Stronger than auto-revert (proactive and instant, doesn't wait for the call to end). While on, other input rows are **greyed out and locked** and it takes over the auto-revert toggle (off by default, opt-in)
-- 🤖 **Auto-revert after calls**: when the Bluetooth headset mic is released (video meeting / call ends), the input automatically switches back to the built-in mic, returning the headset to high-quality A2DP — **app-agnostic**, works with any conferencing app or system call (on by default, can be turned off in Settings)
+- 🔒 **Disable Bluetooth Mic**: once on, **any time** the input becomes a Bluetooth mic it's **immediately** pulled back to your preferred mic — eliminating HFP at the source so the headset always stays in high-quality A2DP. Stronger than auto-revert (proactive and instant, doesn't wait for the call to end). While on, Bluetooth mics are **greyed out and locked** (other mics can still be picked) and it takes over the auto-revert toggle (off by default, opt-in)
+- ⭐ **Preferred mic**: if you use a USB mic, pick it in Settings and FreeMic goes to it instead of the built-in one when it leaves a Bluetooth mic, and again when you plug it back in. The default, Automatic, puts the built-in mic first, and uses another physical mic on Macs without one (such as a Mac mini)
+- 🤖 **Auto-revert after calls**: when the Bluetooth headset mic is released (video meeting / call ends), the input automatically switches back to your preferred mic, returning the headset to high-quality A2DP — **app-agnostic**, works with any conferencing app or system call (on by default, can be turned off in Settings)
 - 🚦 **A2DP / HFP awareness**: see at a glance whether the headset is in **A2DP high-quality** or **HFP call mode** (degraded) — the header status line plus the menu-bar glyph (green = A2DP, amber = HFP). Detection combines the CoreAudio output sample rate (telephony rates mean call mode) with the Bluetooth mic's running state, so one signal covers the other. Call mode caused by **another device** (e.g. a phone call on dual-connected buds, with nothing on the Mac using the mic or playing) shows as "In a call on another device" instead of a warning
 - 🔍 **Offender attribution**: when an app opens the Bluetooth mic *directly* — bypassing the default-input lock, as some meeting / voice apps do — an amber banner **names the culprit** (via the macOS 12+ AudioProcessObject API), optionally as a system notification (on by default; the permission prompt only appears on the first real event). A "last mic grab" note stays behind afterwards so you can settle the score later
 - 🎉 **Connect card (à la FreeBuds lid-open pop-up)**: the moment a Bluetooth headphone connects, a black card grows out of the notch: the charging case flips open, both buds pop out and hover, and the Left / Right / Case battery rings sweep up with counting numbers. Hover pauses it, a click dismisses it, and it shrinks back into the notch after ~6s. Over-ear headphones get a headphones glyph instead; devices that only report one combined level (most FreeBuds) show a single ring. Click the headphone icon at the top-left of the panel to replay it anytime (on by default, can be turned off in Settings)
@@ -31,6 +32,8 @@ FreeMic's idea is simple: **keep the mic input on the built-in microphone so the
 - 🏝️ **Dynamic Island volume HUD**: when you change the volume, a pill drops from the top of the screen (notch / Dynamic Island area) showing the current **output device name** and volume (**progress bar + percentage**), auto-dismissing after ~1.6s. A single reused window, event-driven, intentionally lightweight (on by default, can be turned off in Settings)
 - 🌐 **中文 / English UI**: follows the system language by default, switchable on the fly via "语言 / Language" in Settings
 - 🔄 **Auto-refresh** when devices are plugged/unplugged or the system switches devices (CoreAudio listeners, no manual refresh needed)
+- 🚀 **Launch at login**: one switch in Settings
+- ⬆️ **Update check**: asks GitHub once a day whether there's a new version and says so in the panel; you download it yourself, nothing is installed automatically (on by default, can be turned off in Settings). This is FreeMic's only network request
 - 🪶 Lives in the menu bar with no Dock icon (`LSUIElement`); pure system APIs, zero third-party dependencies
 - 🥚 **Easter egg**: global hotkeys to play with the Mac keyboard backlight, with a little pill at the top and no permissions required — `Control + K` toggles on/off (always turns on at minimum brightness), `Control + Option + =` (the "+" key) brightens and `Control + Option + -` dims (20% per step; the =/- keys steer clear of Magnet's ⌃⌥ + arrows; while on, ⌃K no longer deletes to the end of the line in text fields and terminals, so they can be turned off in Settings)
 
@@ -60,7 +63,7 @@ A `FreeMic.app` you built yourself can be `open`ed directly. But a build **downl
 
 ## Launch at login (optional)
 
-Drag `FreeMic.app` into `System Settings → General → Login Items`.
+Put `FreeMic.app` in the Applications folder and turn on Settings → General → “Launch at login”. You can also manage it in `System Settings → General → Login Items`.
 
 ## Structure
 
@@ -81,8 +84,11 @@ Drag `FreeMic.app` into `System Settings → General → Login Items`.
 | `Sources/FreeMic/HeadsetChannel.swift` | The Bluetooth data channel (IOBluetooth RFCOMM) |
 | `Sources/FreeMic/HeadsetHUD.swift` | Pill confirming noise control switched on the buds |
 | `Sources/FreeMic/FreeBudsText.swift` | Localized names for noise-control modes and gestures |
+| `Sources/FreeMic/LoginItem.swift` | Launch at login (`SMAppService`) |
+| `Sources/FreeMic/UpdateChecker.swift` | Asks GitHub for the latest release once a day |
+| `Sources/FreeMicCore/` | Rules for choosing a mic and comparing versions, no system frameworks |
 | `Sources/FreeBudsKit/` | Huawei headset protocol: parsing and session logic, no system frameworks |
-| `Tests/FreeBudsKitTests/` | Protocol tests (`swift test`, needs Xcode) |
+| `Tests/` | Protocol and rule tests (`swift test`, needs Xcode) |
 | `icon_build/MakeIcon.swift` | Script generating the app icon + menu-bar template via CoreGraphics |
 | `Resources/AppIcon.icns` | App icon bundled into the `.app` |
 | `Info.plist` / `build.sh` | Config and script for packaging the `.app` |
@@ -97,7 +103,7 @@ It doesn't identify specific apps (fragile and requires per-app adaptation); it 
 
 1. It listens to `kAudioDevicePropertyDeviceIsRunningSomewhere` on every **Bluetooth input device** — `true` while the headset mic is in use (an HFP call), `false` once released.
 2. On a `true → false` transition (the mic was just released), it **debounces 1.8s** and re-checks, to ride out HFP→A2DP teardown jitter and brief mid-meeting mutes.
-3. It only reverts when the **default input is still a Bluetooth device**, that device is **genuinely idle**, and a **built-in mic exists**.
+3. It only reverts when the **default input is still a Bluetooth device**, that device is **genuinely idle**, and there is **another mic to use**: the preferred mic first, then the built-in one, then any other physical mic. Virtual devices and iPhone mics are only used if you make them the preferred mic.
 
 So it's **conferencing-app-agnostic** — works with any app that grabs the headset mic; the whole path only reads CoreAudio properties, so it likewise **needs no permission**. It's **on by default** and can be toggled off in Settings (persisted in `UserDefaults`, key `autoRevertToBuiltInMic`).
 

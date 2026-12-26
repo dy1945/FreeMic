@@ -6,6 +6,7 @@ import FreeBudsKit
 struct PopoverView: View {
     @ObservedObject var audio: AudioManager
     @ObservedObject var headset: HeadsetLink
+    @ObservedObject private var updates = UpdateChecker.shared
     @ObservedObject private var loc = Localization.shared
 
     /// Soft mint accent — the "fresh" look.
@@ -66,6 +67,10 @@ struct PopoverView: View {
             quickSetting
 
             Divider().padding(.vertical, 12)
+
+            if let version = updates.available {
+                updateRow(version).padding(.bottom, 12)
+            }
 
             footer
         }
@@ -161,12 +166,12 @@ struct PopoverView: View {
             settingRow(loc.t("禁用蓝牙麦克风", "Disable Bluetooth Mic"),
                        isOn: $audio.lockBuiltInMic)
 
-            if audio.autoRevertNotice {
+            if let mic = audio.autoRevertNotice {
                 HStack(spacing: 5) {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 11))
                         .foregroundStyle(accent)
-                    Text(loc.t("已自动切回内置麦克风", "Switched back to built-in mic"))
+                    Text(loc.t("已自动切到：", "Switched to ") + mic)
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                 }
@@ -364,8 +369,8 @@ struct PopoverView: View {
 
     private func inputRow(_ dev: AudioManager.Device) -> some View {
         let selected = dev.id == audio.currentInputID
-        // Under lock mode, every row except the locked (selected) one is disabled.
-        let locked = audio.lockBuiltInMic && !selected
+        // Lock mode only rules out Bluetooth mics.
+        let locked = audio.lockBuiltInMic && dev.isBluetooth
         return Button {
             audio.selectInput(dev.id)
         } label: {
@@ -378,6 +383,13 @@ struct PopoverView: View {
                     .font(.system(size: 13))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
+                if dev.id == audio.preferredInput?.id {
+                    Image(systemName: "star.fill")
+                        .font(.system(size: 9))
+                        .foregroundStyle(.tertiary)
+                        .help(loc.t("首选麦克风", "Preferred mic"))
+                        .accessibilityLabel(loc.t("首选麦克风", "Preferred mic"))
+                }
                 Spacer(minLength: 8)
                 if selected {
                     Image(systemName: "checkmark")
@@ -400,10 +412,25 @@ struct PopoverView: View {
         .buttonStyle(.plain)
         .disabled(locked)
         .opacity(locked ? 0.45 : 1)
-        .help(locked ? loc.t("已锁定内置麦克风，禁止切换到此设备", "Locked to built-in mic; switching disabled") : "")
+        .help(locked ? loc.t("已禁用蓝牙麦克风，不能切换到此设备", "Bluetooth mics are disabled") : "")
     }
 
     // MARK: - Footer
+
+    private func updateRow(_ version: String) -> some View {
+        Button { updates.openReleasePage() } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "arrow.down.circle.fill")
+                Text(loc.t("新版本 ", "Update available: ") + version)
+                Spacer(minLength: 8)
+                Text(loc.t("去下载", "Download"))
+            }
+            .font(.system(size: 12))
+            .foregroundStyle(accent)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
 
     private var footer: some View {
         HStack {
