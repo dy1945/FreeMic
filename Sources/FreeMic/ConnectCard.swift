@@ -287,9 +287,7 @@ struct ConnectCardView: View {
                     .lineLimit(1)
                 HStack(spacing: 5) {
                     Circle().fill(Color.green).frame(width: 6, height: 6)
-                    Text(model.budsInCase
-                         ? loc.t("已开盖 · 取出即可使用", "Case open · ready to use")
-                         : loc.t("已连接到这台 Mac", "Connected to this Mac"))
+                    Text(model.budsInCase ? model.skin.caseOpenText : model.skin.connectedText)
                         .font(.system(size: 11))
                         .foregroundStyle(.white.opacity(0.6))
                         .lineLimit(1)
@@ -489,6 +487,7 @@ struct EarbudsCaseArt: View {
     var body: some View {
         ZStack {
             Glow(color: model.skin.accent, on: model.budsOut)
+            model.skin.halo(on: model.budsOut, isMoving: model.floating)
 
             // The hinge is its bottom edge, on the case's top edge (y = 3).
             HingedLid(skin: model.skin, openness: model.lidOpen ? 1 : 0, isTwinkling: model.floating)
@@ -680,6 +679,7 @@ private struct HeadphonesArt: View {
     var body: some View {
         ZStack {
             Glow(color: model.skin.accent, on: model.budsOut)
+            model.skin.halo(on: model.budsOut, isMoving: model.floating)
             Image(systemName: "headphones")
                 .font(.system(size: 62, weight: .light))
                 .foregroundStyle(model.skin.shell)

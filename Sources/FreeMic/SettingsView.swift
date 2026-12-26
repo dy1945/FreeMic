@@ -230,7 +230,7 @@ struct CardSettings: View {
                 }
             }
             Section(loc.t("皮肤", "Skin")) {
-                HStack(spacing: 14) {
+                HStack(spacing: 10) {
                     ForEach(CardSkin.allCases) { skin in
                         SkinTile(skin: skin, photo: photo(for: skin), isSelected: skin == audio.connectCardSkin) {
                             audio.connectCardSkin = skin
@@ -340,7 +340,7 @@ private struct SkinTile: View {
         Button(action: action) {
             VStack(spacing: 6) {
                 picture
-                    .frame(width: 150, height: 132)
+                    .frame(width: 136, height: 132)
                     .background {
                         ZStack {
                             Color.black
