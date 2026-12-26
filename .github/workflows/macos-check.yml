@@ -45,3 +45,14 @@ jobs:
       - name: Summarise
         if: failure()
         run: cat *.log | grep -E "error:" | sort -u | head -9 | while read -r l; do echo "::error::$l"; done
+  perf:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - run: |
+          git worktree add old origin/master
+          swift build -c release 2>&1 | tail -3 & (cd old && swift build -c release 2>&1 | tail -3) & wait
+          for d in . old; do mkdir -p $d/FreeMic.app/Contents/MacOS; cp $d/.build/release/FreeMic $d/FreeMic.app/Contents/MacOS/; cp $d/Info.plist $d/FreeMic.app/Contents/; codesign -f -s - $d/FreeMic.app; done
+          python3 .github/check/perf.py
