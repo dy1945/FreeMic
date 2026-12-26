@@ -2,6 +2,7 @@ import SwiftUI
 import AppKit
 import Combine
 import FreeBudsKit
+import FreeMicCore
 
 /// The settings window. A plain `NSWindow` because SwiftUI's `Settings` scene
 /// can't be opened reliably from a menu-bar-only app on every macOS we support.
@@ -61,18 +62,27 @@ struct SettingsView: View {
 struct GeneralSettings: View {
     @ObservedObject var audio: AudioManager
     @ObservedObject private var keyboardLight = KeyboardLightEgg.shared
+    @ObservedObject private var loginItem = LoginItem.shared
+    @ObservedObject private var updates = UpdateChecker.shared
     @ObservedObject private var loc = Localization.shared
 
     var body: some View {
         Form {
             Section(loc.t("麦克风", "Microphone")) {
+                Picker(selection: preferredUID) {
+                    Text(loc.t("自动（内置优先）", "Automatic (built-in first)")).tag("")
+                    ForEach(preferredChoices, id: \.uid) { Text($0.title).tag($0.uid) }
+                } label: {
+                    Text(loc.t("首选麦克风", "Preferred mic"))
+                    Text(loc.t("不用蓝牙麦时切到它，重新插上也会切回来", "Used instead of a Bluetooth mic, and when plugged back in"))
+                }
                 Toggle(isOn: $audio.lockBuiltInMic) {
                     Text(loc.t("禁用蓝牙麦克风", "Disable Bluetooth mic"))
-                    Text(loc.t("输入一变成蓝牙麦就立刻切回内置麦", "Switches back to the built-in mic at once"))
+                    Text(loc.t("输入一变成蓝牙麦就立刻切到首选麦克风", "Switches to the preferred mic at once"))
                 }
                 // Locking covers this one, so it shows as on and can't be changed.
                 Toggle(isOn: audio.lockBuiltInMic ? .constant(true) : $audio.autoRevertEnabled) {
-                    Text(loc.t("会议结束后切回内置麦", "Revert to built-in mic after calls"))
+                    Text(loc.t("会议结束后切回首选麦克风", "Switch back to the preferred mic after calls"))
                 }
                 .disabled(audio.lockBuiltInMic)
                 Toggle(isOn: $audio.hfpNotifyEnabled) {
@@ -80,6 +90,21 @@ struct GeneralSettings: View {
                 }
             }
             Section {
+                Toggle(isOn: Binding(get: { loginItem.isOn }, set: { loginItem.set($0) })) {
+                    Text(loc.t("登录时自动启动", "Launch at login"))
+                    if loginItem.mustMoveFirst {
+                        Text(loc.t("请先把 FreeMic 移到「应用程序」文件夹再重新打开", "Move FreeMic to the Applications folder and reopen it first"))
+                    } else if loginItem.failed {
+                        Text(loc.t("设置失败，请在系统设置的登录项里手动添加", "That didn't work. Add FreeMic in System Settings → Login Items"))
+                    }
+                }
+                .disabled(loginItem.mustMoveFirst && !loginItem.isOn)
+                if loginItem.status == .requiresApproval || loginItem.failed {
+                    LabeledContent(loginItem.failed ? loc.t("登录项", "Login Items")
+                                                    : loc.t("需要在系统设置里允许", "Needs your approval in System Settings")) {
+                        Button(loc.t("去设置…", "Open Settings…")) { loginItem.openSystemSettings() }
+                    }
+                }
                 Toggle(isOn: $audio.volumeHUDEnabled) {
                     Text(loc.t("调音量时在屏幕顶部提示", "Show volume changes at the top of the screen"))
                 }
@@ -97,12 +122,65 @@ struct GeneralSettings: View {
                 LabeledContent(loc.t("版本", "Version")) {
                     HStack(spacing: 10) {
                         Text(appVersion)
+                        updateStatus
                         Button(loc.t("关于…", "About…")) { showAbout() }
                     }
+                }
+                Toggle(isOn: $updates.automatic) {
+                    Text(loc.t("自动检查更新", "Check for updates automatically"))
+                    Text(loc.t("每天向 GitHub 查询一次，不会自动下载安装", "Asks GitHub once a day; never downloads or installs by itself"))
                 }
             }
         }
         .formStyle(.grouped)
+        .onAppear { loginItem.refresh() }
+        // Back from System Settings, perhaps.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            loginItem.refresh()
+        }
+    }
+
+    // MARK: Preferred mic
+
+    /// Mics to choose from: everything but Bluetooth, plus the preferred one
+    /// while it's unplugged.
+    private var preferredChoices: [(uid: String, title: String)] {
+        var choices = audio.inputDevices
+            .filter { !$0.isBluetooth && !$0.uid.isEmpty }
+            .map { (uid: $0.uid, title: $0.name) }
+        if let mic = audio.preferredMic, audio.preferredInput == nil {
+            choices.append((mic.uid, mic.name + loc.t("（未连接）", " (not connected)")))
+        }
+        return choices
+    }
+
+    /// The picker's selection by UID; empty means automatic.
+    private var preferredUID: Binding<String> {
+        Binding(
+            get: { audio.preferredInput?.uid ?? audio.preferredMic?.uid ?? "" },
+            set: { uid in
+                guard !uid.isEmpty else { return audio.setPreferredMic(nil) }
+                guard let mic = audio.inputDevices.first(where: { $0.uid == uid }) else { return }
+                audio.setPreferredMic(PreferredMic(uid: mic.uid, name: mic.name))
+            })
+    }
+
+    // MARK: Version
+
+    @ViewBuilder
+    private var updateStatus: some View {
+        if let version = updates.available {
+            Button(loc.t("下载 ", "Download ") + version) { updates.openReleasePage() }
+        } else {
+            switch updates.status {
+            case .idle: EmptyView()
+            case .checking: ProgressView().controlSize(.small)
+            case .upToDate: Text(loc.t("已是最新", "Up to date")).foregroundStyle(.secondary)
+            case .failed: Text(loc.t("检查失败", "Check failed")).foregroundStyle(.secondary)
+            }
+            Button(loc.t("检查更新", "Check Now")) { updates.check() }
+                .disabled(updates.status == .checking)
+        }
     }
 
     private var appVersion: String {

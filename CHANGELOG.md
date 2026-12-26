@@ -1,5 +1,23 @@
 # 更新日志 · Changelog
 
+## v0.1.0 — ⭐ 首选麦克风 / Preferred mic
+
+- ⭐ **首选麦克风**：在设置里选一个麦克风，离开蓝牙麦时切到它，重新插上时也会切回来（正在使用当前麦克风时不打断）。默认「自动」，内置麦优先。
+  **Preferred mic**: pick one in Settings; FreeMic uses it instead of a Bluetooth mic, and goes back to it when it's plugged in again (unless the current mic is in use). The default, Automatic, puts the built-in mic first.
+- 🔒 **「禁用蓝牙麦克风」只锁蓝牙麦**：开启时仍可在面板里切换 USB 等其他麦克风。
+  **“Disable Bluetooth mic” only locks Bluetooth mics**: USB and other mics can still be picked in the panel.
+- 🚀 **登录时自动启动**：设置里新增开关，不用再去系统设置手动添加。
+  **Launch at login**: a switch in Settings, no more adding it by hand in System Settings.
+- ⬆️ **检查更新**：每天向 GitHub 查询一次，有新版本时在面板里提示，不会自动下载安装（`UserDefaults` 键 `checkForUpdates`，默认开）。
+  **Update check**: asks GitHub once a day and shows new versions in the panel; never downloads or installs by itself (`UserDefaults` key `checkForUpdates`, default on).
+
+### 修复 / Fixes
+
+- 🖥️ **没有内置麦的 Mac 也会在会议结束后切回**：改用其他实体麦克风。虚拟声卡和 iPhone 麦克风不会被自动选中。
+  **Macs without a built-in mic now switch back after calls too**, to another physical mic. Virtual devices and iPhone mics aren't picked automatically.
+
+---
+
 ## v0.0.9 — 🔗 直连 FreeBuds（原型）/ FreeBuds direct link (prototype)
 
 设置里新增「直连 FreeBuds」（`UserDefaults` 键 `freeBudsDirectLink`，默认关）。打开后走耳机自己的蓝牙数据通道读取信息，**只读**，不修改耳机设置；首次打开会请求蓝牙权限。
