@@ -6,7 +6,7 @@ import SwiftUI
 ///
 /// To add one, add a case; the compiler then asks for whatever has no default.
 enum CardSkin: String, CaseIterable, Identifiable {
-    case classic, christmas
+    case classic, christmas, cultivation
 
     var id: String { rawValue }
 
@@ -14,6 +14,25 @@ enum CardSkin: String, CaseIterable, Identifiable {
         switch self {
         case .classic: return Localization.shared.t("原装", "Original")
         case .christmas: return Localization.shared.t("圣诞", "Christmas")
+        case .cultivation: return Localization.shared.t("凡人修仙", "Cultivation")
+        }
+    }
+
+    // MARK: Words
+
+    /// Under the headset's name once it's connected.
+    var connectedText: String {
+        switch self {
+        case .classic, .christmas: return Localization.shared.t("已连接到这台 Mac", "Connected to this Mac")
+        case .cultivation: return Localization.shared.t("法宝已认主 · 已连接这台 Mac", "Bound to you · on this Mac")
+        }
+    }
+
+    /// The same line while the buds are still in the open case.
+    var caseOpenText: String {
+        switch self {
+        case .classic, .christmas: return Localization.shared.t("已开盖 · 取出即可使用", "Case open · ready to use")
+        case .cultivation: return Localization.shared.t("宝瓶已开 · 取出即可使用", "Vial open · ready to use")
         }
     }
 
@@ -24,6 +43,7 @@ enum CardSkin: String, CaseIterable, Identifiable {
         switch self {
         case .classic: return porcelain
         case .christmas: return santaRed
+        case .cultivation: return vialJade
         }
     }
 
@@ -33,6 +53,7 @@ enum CardSkin: String, CaseIterable, Identifiable {
         switch self {
         case .classic: colors = [Color(white: 0.56), Color(white: 0.3)]
         case .christmas: colors = [Color(red: 0.12, green: 0.42, blue: 0.25), Color(red: 0.05, green: 0.21, blue: 0.13)]
+        case .cultivation: colors = [Color(red: 0.08, green: 0.13, blue: 0.30), Color(red: 0.06, green: 0.27, blue: 0.27)]
         }
         return LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom)
     }
@@ -42,6 +63,7 @@ enum CardSkin: String, CaseIterable, Identifiable {
         switch self {
         case .classic: return Color(white: 0.17)
         case .christmas: return Color(red: 0.16, green: 0.05, blue: 0.06)
+        case .cultivation: return Color(red: 0.20, green: 0.68, blue: 0.42)
         }
     }
 
@@ -50,6 +72,7 @@ enum CardSkin: String, CaseIterable, Identifiable {
         switch self {
         case .classic: return Color(red: 0.18, green: 0.78, blue: 0.66)
         case .christmas: return Color(red: 0.36, green: 0.80, blue: 0.42)
+        case .cultivation: return Color(red: 0.42, green: 0.86, blue: 0.62)
         }
     }
 
@@ -59,6 +82,7 @@ enum CardSkin: String, CaseIterable, Identifiable {
         switch self {
         case .classic: EmptyView()
         case .christmas: SnowCap().fill(snowWhite).frame(height: 17)
+        case .cultivation: Ellipse().fill(agedGold).frame(width: 46, height: 10).offset(y: -5)
         }
     }
 
@@ -66,6 +90,7 @@ enum CardSkin: String, CaseIterable, Identifiable {
         switch self {
         case .classic: EmptyView()
         case .christmas: StringLights(isTwinkling: isTwinkling)
+        case .cultivation: MoonlitSky(isTwinkling: isTwinkling)
         }
     }
 
@@ -73,6 +98,7 @@ enum CardSkin: String, CaseIterable, Identifiable {
         switch self {
         case .classic: EmptyView()
         case .christmas: KnitBand().padding(.top, 12)
+        case .cultivation: VineEmblem()
         }
     }
 
@@ -81,6 +107,7 @@ enum CardSkin: String, CaseIterable, Identifiable {
         switch self {
         case .classic: Rectangle().fill(Color(white: isOpen ? 1 : 0.6)).frame(height: 1)
         case .christmas: Rectangle().fill(snowWhite).frame(height: 5)
+        case .cultivation: Rectangle().fill(agedGold).frame(height: 3.5)
         }
     }
 
@@ -89,6 +116,7 @@ enum CardSkin: String, CaseIterable, Identifiable {
         switch self {
         case .classic: return 16
         case .christmas: return 45
+        case .cultivation: return 24.5
         }
     }
 
@@ -96,6 +124,7 @@ enum CardSkin: String, CaseIterable, Identifiable {
         switch self {
         case .classic: EmptyView()
         case .christmas: CandyStripes().fill(Color(red: 0.83, green: 0.13, blue: 0.18))
+        case .cultivation: Bamboo()
         }
     }
 
@@ -104,6 +133,15 @@ enum CardSkin: String, CaseIterable, Identifiable {
         switch self {
         case .classic: EmptyView()
         case .christmas: SantaHat().rotationEffect(.degrees(-8)).offset(x: 1, y: -11)
+        case .cultivation: Topknot()
+        }
+    }
+
+    /// Around the headset, behind it; appears together with the buds.
+    @ViewBuilder func halo(on: Bool, isMoving: Bool) -> some View {
+        switch self {
+        case .classic, .christmas: EmptyView()
+        case .cultivation: SwordArray(on: on, isMoving: isMoving)
         }
     }
 
@@ -112,6 +150,7 @@ enum CardSkin: String, CaseIterable, Identifiable {
         switch self {
         case .classic: EmptyView()
         case .christmas: Snowfall(isMoving: isMoving)
+        case .cultivation: SpiritMountains(isMoving: isMoving)
         }
     }
 }
@@ -119,6 +158,12 @@ enum CardSkin: String, CaseIterable, Identifiable {
 /// Glossy white plastic; the buds are made of it in every skin.
 let porcelain = LinearGradient(colors: [.white, Color(white: 0.80)],
                                startPoint: .topLeading, endPoint: .bottomTrailing)
+
+/// The same particle always gets the same numbers in 0..<1, so it keeps its path between frames.
+func scatter(_ particle: Int, _ salt: Int) -> Double {
+    let value = sin(Double(particle) * 12.9898 + Double(salt) * 78.233) * 43758.5453
+    return value - value.rounded(.down)
+}
 
 // MARK: - Christmas
 
@@ -295,22 +340,16 @@ private struct Snowfall: View {
             Canvas { context, size in
                 let time = timeline.date.timeIntervalSinceReferenceDate
                 for flake in 0..<30 {
-                    let drift = sin(time * 0.6 + Self.random(flake, 0) * 6) * 5
-                    let x = Self.random(flake, 1) * size.width + drift
-                    let fallen = Self.random(flake, 2) * size.height + time * (10 + 14 * Self.random(flake, 3))
+                    let drift = sin(time * 0.6 + scatter(flake, 0) * 6) * 5
+                    let x = scatter(flake, 1) * size.width + drift
+                    let fallen = scatter(flake, 2) * size.height + time * (10 + 14 * scatter(flake, 3))
                     let y = fallen.truncatingRemainder(dividingBy: size.height + 6) - 3
-                    let diameter = 1.2 + 2 * Self.random(flake, 4)
+                    let diameter = 1.2 + 2 * scatter(flake, 4)
                     context.fill(Path(ellipseIn: CGRect(x: x, y: y, width: diameter, height: diameter)),
-                                 with: .color(.white.opacity(0.18 + 0.32 * Self.random(flake, 5))))
+                                 with: .color(.white.opacity(0.18 + 0.32 * scatter(flake, 5))))
                 }
             }
         }
         .allowsHitTesting(false)
-    }
-
-    /// The same flake always gets the same numbers in 0..<1, so it keeps its path between frames.
-    private static func random(_ flake: Int, _ salt: Int) -> Double {
-        let value = sin(Double(flake) * 12.9898 + Double(salt) * 78.233) * 43758.5453
-        return value - value.rounded(.down)
     }
 }
