@@ -75,15 +75,21 @@ final class AudioManager: ObservableObject {
     /// light confirmation note. Self-clears.
     @Published var autoRevertNotice: String?
 
-    /// Setting: the mic to use instead of a Bluetooth one; nil means automatic
-    /// (built-in, else another physical mic). Persisted.
-    @Published private(set) var preferredMic: PreferredMic?
+    /// Setting: the mics to use instead of a Bluetooth one, best first; empty
+    /// means automatic (built-in, else another physical mic). Persisted.
+    @Published private(set) var preferredMics: [PreferredMic] = []
+    private static let preferredMicsKey = "preferredMics"
+    /// v0.1.0 kept a single one under these.
     private static let preferredMicUIDKey = "preferredMicUID"
     private static let preferredMicNameKey = "preferredMicName"
-    /// Whether it was connected on the last refresh, to notice it coming back.
-    private var preferredWasConnected = false
-    /// False until the first refresh: what's connected at launch isn't news.
+    /// The input on the last refresh, to notice it being unplugged. nil until the
+    /// first refresh: what's connected at launch isn't news.
+    private var lastInput: Device?
     private var didFindInputs = false
+
+    /// All mics silenced, by the shortcut or in the panel.
+    @Published private(set) var micIsMuted = false
+    private let muter = MicMuter()
 
     private static let autoRevertKey = "autoRevertToBuiltInMic"
     private var noticeHideWork: DispatchWorkItem?
@@ -204,8 +210,10 @@ final class AudioManager: ObservableObject {
         }
         autoRevertEnabled = defaults.bool(forKey: Self.autoRevertKey)
         lockBuiltInMic = defaults.bool(forKey: Self.lockKey)   // absent → false
-        if let name = defaults.string(forKey: Self.preferredMicNameKey) {
-            preferredMic = PreferredMic(uid: defaults.string(forKey: Self.preferredMicUIDKey) ?? "", name: name)
+        if let saved = defaults.array(forKey: Self.preferredMicsKey) as? [[String: String]] {
+            preferredMics = saved.compactMap { mic in mic["name"].map { PreferredMic(uid: mic["uid"] ?? "", name: $0) } }
+        } else if let name = defaults.string(forKey: Self.preferredMicNameKey) {
+            preferredMics = [PreferredMic(uid: defaults.string(forKey: Self.preferredMicUIDKey) ?? "", name: name)]
         }
         if defaults.object(forKey: Self.hfpNotifyKey) == nil {
             defaults.set(true, forKey: Self.hfpNotifyKey)      // default ON
@@ -258,6 +266,7 @@ final class AudioManager: ObservableObject {
         headset.outputChanged(name: outputIsBluetooth ? outputName : nil, uid: ca_uid(outID))
 
         currentInputID = ca_defaultDevice(kAudioHardwarePropertyDefaultInputDevice)
+        let oldInputs = inputDevices
         inputDevices = ca_allDevices()
             .filter { ca_hasInput($0) }
             .map { id in
@@ -272,8 +281,9 @@ final class AudioManager: ObservableObject {
             }
         reconcileRunningMonitors()
         reconcileProfileMonitor(outID)
-        handlePreferredMicTransition()
+        followPreferredMics(from: oldInputs)
         enforceLockIfNeeded()
+        muter.sync(inputDevices, currentID: currentInputID)
         recomputeProfile()
         refreshBattery()
     }
@@ -411,35 +421,101 @@ final class AudioManager: ObservableObject {
         }
     }
 
-    // MARK: - Preferred mic
+    // MARK: - Preferred mics
 
-    /// The preferred mic, while it's connected.
-    var preferredInput: Device? { preferredMic?.find(in: inputDevices) }
+    private var currentInput: Device? { inputDevices.first { $0.id == currentInputID } }
 
-    /// Remembers the mic to use instead of a Bluetooth one (nil: automatic), and
-    /// switches to it right away.
-    func setPreferredMic(_ mic: PreferredMic?) {
-        preferredMic = mic
-        UserDefaults.standard.set(mic?.uid, forKey: Self.preferredMicUIDKey)
-        UserDefaults.standard.set(mic?.name, forKey: Self.preferredMicNameKey)
-        preferredWasConnected = preferredInput != nil
-        switchToPreferredMic()
+    /// The best of the preferred mics that's connected.
+    var preferredInput: Device? { bestMic(of: preferredMics, in: inputDevices) }
+
+    /// Remembers the mics to use instead of a Bluetooth one, best first (empty:
+    /// automatic), and switches right away if that puts another one on top.
+    func setPreferredMics(_ mics: [PreferredMic]) {
+        let old = preferredInput
+        preferredMics = mics
+        UserDefaults.standard.set(mics.map { ["uid": $0.uid, "name": $0.name] }, forKey: Self.preferredMicsKey)
+        if let best = preferredInput, best != old { switchUnlessInUse(to: best) }
     }
 
-    /// Goes back to the preferred mic when it's plugged in again. Only then, so a
-    /// mic picked by hand in the meantime isn't fought over.
-    private func handlePreferredMicTransition() {
-        let isConnected = preferredInput != nil
-        if didFindInputs, isConnected, !preferredWasConnected { switchToPreferredMic() }
-        preferredWasConnected = isConnected
-        didFindInputs = true
+    /// Follows the list as mics come and go.
+    private func followPreferredMics(from oldInputs: [Device]) {
+        defer {
+            lastInput = currentInput
+            didFindInputs = true
+        }
+        guard didFindInputs else { return }
+        switch micSwitch(from: oldInputs, oldInput: lastInput, to: inputDevices, preferred: preferredMics) {
+        case .better(let mic): switchUnlessInUse(to: mic)
+        case .replacement(let mic): if mic.id != currentInputID { selectInput(mic.id) }
+        case nil: break
+        }
     }
 
     /// Leaves a mic that's in use alone, so a call isn't cut over midway.
-    private func switchToPreferredMic() {
-        guard let mic = preferredInput, mic.id != currentInputID,
-              !ca_isRunningSomewhere(currentInputID) else { return }
+    private func switchUnlessInUse(to mic: Device) {
+        guard mic.id != currentInputID, !ca_isRunningSomewhere(currentInputID) else { return }
         selectInput(mic.id)
+    }
+
+    // MARK: - Shortcuts
+
+    /// Runs a global shortcut and confirms it at the top of the screen.
+    func perform(_ action: ShortcutAction) {
+        let loc = Localization.shared
+        switch action {
+        case .muteMic:
+            setMicMuted(!micIsMuted)
+        case .switchMic:
+            guard let mic = nextMic(after: currentInput, in: inputDevices, preferred: preferredMics,
+                                    allowingBluetooth: !lockBuiltInMic) else {
+                showHUD("mic", loc.t("没有其他麦克风可切换", "No other mic to switch to"))
+                return
+            }
+            selectInput(mic.id)
+            if currentInputID == mic.id { showHUD("mic.fill", mic.name) }
+        case .toggleBluetoothLock:
+            lockBuiltInMic.toggle()
+            showHUD(lockBuiltInMic ? "lock.fill" : "lock.open.fill",
+                    lockBuiltInMic ? loc.t("已禁用蓝牙麦克风", "Bluetooth mic disabled")
+                                   : loc.t("已允许蓝牙麦克风", "Bluetooth mic allowed"))
+        }
+    }
+
+    private func showHUD(_ symbol: String, _ title: String, detail: String? = nil) {
+        // Both live at the top-center; the feedback wins.
+        if connectCard.isShowing { connectCard.dismiss() }
+        headsetHUD.show(symbol: symbol, title: title, detail: detail)
+    }
+
+    /// Lets the app change mute states. Not done in `init`, because `--list` and
+    /// `--watch` must leave the mics of a running FreeMic alone.
+    func activateMuting() {
+        muter.onUnmutedElsewhere = { [weak self] in self?.setMicMuted(false) }
+        muter.activate()
+        muter.sync(inputDevices, currentID: currentInputID)
+    }
+
+    /// Silences or reopens every mic, and says so.
+    func setMicMuted(_ muted: Bool) {
+        let loc = Localization.shared
+        guard muted else {
+            muter.unmute(inputDevices, currentID: currentInputID)
+            micIsMuted = false
+            showHUD("mic.fill", loc.t("麦克风已打开", "Mic on"))
+            return
+        }
+        guard let missed = muter.mute(inputDevices, currentID: currentInputID) else {
+            showHUD("exclamationmark.triangle.fill", loc.t("当前麦克风无法静音", "This mic can't be muted"))
+            return
+        }
+        micIsMuted = true
+        showHUD("mic.slash.fill", loc.t("麦克风已静音", "Mic muted"),
+                detail: missed.isEmpty ? nil : loc.t("除了 ", "except ") + missed.joined(separator: loc.t("、", ", ")))
+    }
+
+    /// Reopens the mics without a word, on quitting.
+    func releaseMute() {
+        if micIsMuted { muter.unmute(inputDevices, currentID: currentInputID) }
     }
 
     // MARK: - Auto-revert (Plan B: detect mic release on the Bluetooth input)
@@ -678,7 +754,7 @@ final class AudioManager: ObservableObject {
         // …that is genuinely idle now (a new call may have started during the wait)…
         guard !ca_isRunningSomewhere(currentInputID) else { return }
         // …and there's another mic to fall back to.
-        guard let target = fallbackMic(in: inputDevices, preferred: preferredMic) else { return }
+        guard let target = fallbackMic(in: inputDevices, preferred: preferredMics) else { return }
 
         selectInput(target.id)
         flashAutoRevertNotice(target.name)
@@ -763,7 +839,7 @@ final class AudioManager: ObservableObject {
         guard lockBuiltInMic else { return false }
         guard let current = inputDevices.first(where: { $0.id == currentInputID }),
               current.isBluetooth else { return false }
-        guard let target = fallbackMic(in: inputDevices, preferred: preferredMic, allowingLastResort: true)
+        guard let target = fallbackMic(in: inputDevices, preferred: preferredMics, allowingLastResort: true)
         else { return false }
         selectInput(target.id)
         flashAutoRevertNotice(target.name)
@@ -778,8 +854,8 @@ final class AudioManager: ObservableObject {
     func printDebug() {
         print("BT mic lock   : \(lockBuiltInMic ? "on" : "off")")
         print("Auto-revert   : \(autoRevertEnabled ? "on" : "off")")
-        let preferred = preferredMic.map { $0.name + (preferredInput == nil ? " (not connected)" : "") }
-        print("Preferred mic : \(preferred ?? "automatic")")
+        let preferred = preferredMics.map { $0.name + ($0.find(in: inputDevices) == nil ? " (not connected)" : "") }
+        print("Preferred mics: \(preferred.isEmpty ? "automatic" : preferred.joined(separator: " > "))")
         let outID = ca_defaultDevice(kAudioHardwarePropertyDefaultOutputDevice)
         let vol = ca_outputVolume(outID).map { "\(Int(($0 * 100).rounded()))%" } ?? "n/a"
         print("Output device : \(ca_name(outID))  (bluetooth=\(isBluetooth(ca_transportType(outID))) volume=\(vol))")

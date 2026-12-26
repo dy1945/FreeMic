@@ -2,7 +2,7 @@ import SwiftUI
 import AppKit
 
 /// Small pill confirming something done on the headset itself, such as noise
-/// control switched by pinching a bud. Same place and look as the volume HUD,
+/// control switched by pinching a bud, or with a global shortcut. Same place and look as the volume HUD,
 /// except that its text sits below the notch instead of behind it.
 final class HeadsetHUDController {
     private let model = HeadsetHUDModel()
@@ -92,6 +92,7 @@ struct HeadsetHUDView: View {
             }
         }
         .lineLimit(1)
+        .padding(.horizontal, 16)
         .frame(width: 236, height: Self.contentHeight)
         .padding(.top, model.topInset)
         .background(shape.fill(.black))

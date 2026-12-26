@@ -21,10 +21,16 @@ private let headphoneGreen = Color(red: 0.22, green: 0.80, blue: 0.40)
 /// so the menu bar should read as a warning instead of healthy green.
 private let headphoneAmber = Color(red: 0.96, green: 0.62, blue: 0.20)
 
-/// A small, plain lock overlay (no disc/ring) marking that Bluetooth mics are disabled.
-/// Kept subtle on purpose; sits in the bottom-trailing corner of the glyph.
-private func lockOverlay(_ color: Color?) -> some View {
-    Image(systemName: "lock.fill")
+/// What the glyph's corner says. Muted matters more than locked.
+private enum Badge: String {
+    case muted = "mic.slash.fill"
+    case locked = "lock.fill"
+}
+
+/// A small, plain overlay (no disc/ring) for a badge. Kept subtle on purpose;
+/// sits in the bottom-trailing corner of the glyph.
+private func badgeOverlay(_ badge: Badge, _ color: Color?) -> some View {
+    Image(systemName: badge.rawValue)
         .font(.system(size: 7, weight: .semibold))
         .foregroundStyle(color ?? Color.primary)
         .offset(x: 2, y: 1)
@@ -36,12 +42,12 @@ private func lockOverlay(_ color: Color?) -> some View {
 /// which would strip the tint. So we rasterize the composition ourselves with
 /// `ImageRenderer` and mark the result non-template, so macOS keeps the color.
 @MainActor
-private func coloredGlyph(_ tint: Color, locked: Bool) -> NSImage {
+private func coloredGlyph(_ tint: Color, badge: Badge?) -> NSImage {
     let composition = ZStack(alignment: .bottomTrailing) {
         Image(nsImage: menuBarIcon)
             .renderingMode(.template)
             .foregroundStyle(tint)
-        if locked { lockOverlay(.white) }
+        if let badge { badgeOverlay(badge, .white) }
     }
     .frame(width: 18, height: 18)
     .padding(1)
@@ -57,7 +63,7 @@ private func coloredGlyph(_ tint: Color, locked: Bool) -> NSImage {
 ///  • Bluetooth output in A2DP → green glyph; in HFP (degraded) → amber glyph.
 ///  • Built-in output, or the headset busy with its other device → default
 ///    template glyph that adapts to light/dark.
-///  • Bluetooth mics disabled → a small lock overlay, in either case.
+///  • Mic muted, or Bluetooth mics disabled → a small overlay, in either case.
 private struct MenuBarLabel: View {
     @ObservedObject var audio: AudioManager
 
@@ -65,25 +71,30 @@ private struct MenuBarLabel: View {
         if audio.outputIsBluetooth && audio.headphoneProfile != .busyElsewhere {
             // Tints need color, so use pre-rendered non-template images.
             let hfp = audio.headphoneProfile == .hfp
-            let img = hfp
-                ? (audio.lockBuiltInMic ? Self.amberLocked : Self.amber)
-                : (audio.lockBuiltInMic ? Self.greenLocked : Self.green)
-            Image(nsImage: img)
+            Image(nsImage: Self.glyph(hfp: hfp, badge: badge))
         } else {
             // Default color: a live template label macOS tints to the menu bar.
-            // The lock overlays in the same template, so it stays adaptive too.
+            // The badge overlays in the same template, so it stays adaptive too.
             ZStack(alignment: .bottomTrailing) {
                 Image(nsImage: menuBarIcon)
-                if audio.lockBuiltInMic { lockOverlay(nil) }
+                if let badge { badgeOverlay(badge, nil) }
             }
         }
     }
 
-    // Rendered once, lazily, on first access (main actor).
-    @MainActor static let green = coloredGlyph(headphoneGreen, locked: false)
-    @MainActor static let greenLocked = coloredGlyph(headphoneGreen, locked: true)
-    @MainActor static let amber = coloredGlyph(headphoneAmber, locked: false)
-    @MainActor static let amberLocked = coloredGlyph(headphoneAmber, locked: true)
+    private var badge: Badge? {
+        audio.micIsMuted ? .muted : audio.lockBuiltInMic ? .locked : nil
+    }
+
+    /// Each is rendered once, on first use.
+    @MainActor private static var glyphs: [String: NSImage] = [:]
+    @MainActor private static func glyph(hfp: Bool, badge: Badge?) -> NSImage {
+        let key = "\(hfp) \(badge?.rawValue ?? "")"
+        if let glyph = glyphs[key] { return glyph }
+        let glyph = coloredGlyph(hfp ? headphoneAmber : headphoneGreen, badge: badge)
+        glyphs[key] = glyph
+        return glyph
+    }
 }
 
 @main
@@ -115,7 +126,16 @@ struct FreeMicApp: App {
 
         // 🥚 Easter egg: arm the global ⌃K → keyboard-backlight toggle. Deferred
         // to the next runloop tick so the app's Carbon event target is ready.
-        DispatchQueue.main.async { KeyboardLightEgg.shared.start() }
+        DispatchQueue.main.async {
+            KeyboardLightEgg.shared.start()
+            Shortcuts.shared.start { manager.perform($0) }
+        }
+
+        // Also reopens mics that a crash left muted.
+        manager.activateMuting()
+        NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { _ in
+            manager.releaseMute()
+        }
     }
 
     var body: some Scene {

@@ -3,7 +3,7 @@ import AudioToolbox
 import Foundation
 
 /// Thin, typed wrappers over the CoreAudio HAL property API.
-/// All functions are read-only except `ca_setDefaultInput`.
+/// All functions are read-only except those named `ca_set…`.
 
 let kSystemObject = AudioObjectID(kAudioObjectSystemObject)
 
@@ -231,4 +231,68 @@ func ca_outputMuted(_ id: AudioDeviceID) -> Bool {
     var size = UInt32(MemoryLayout<UInt32>.size)
     guard AudioObjectGetPropertyData(id, &address, 0, nil, &size, &muted) == noErr else { return false }
     return muted != 0
+}
+
+// MARK: - Input mute
+
+private func ca_setInput<Value>(_ id: AudioDeviceID, _ selector: AudioObjectPropertySelector,
+                                element: AudioObjectPropertyElement, to value: Value) -> Bool {
+    var address = AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeInput, mElement: element)
+    var settable: DarwinBoolean = false
+    guard AudioObjectHasProperty(id, &address),
+          AudioObjectIsPropertySettable(id, &address, &settable) == noErr, settable.boolValue else { return false }
+    var value = value
+    return AudioObjectSetPropertyData(id, &address, 0, nil, UInt32(MemoryLayout<Value>.size), &value) == noErr
+}
+
+/// The device's input channels, as property elements.
+private func ca_inputChannels(_ id: AudioDeviceID) -> [AudioObjectPropertyElement] {
+    (0..<ca_channelCount(id, scope: kAudioObjectPropertyScopeInput)).map { AudioObjectPropertyElement($0 + 1) }
+}
+
+/// Sets a control on the whole device, else on every channel. False if any
+/// channel lacks it.
+private func ca_setInputControl<Value>(_ id: AudioDeviceID, _ selector: AudioObjectPropertySelector, to value: Value) -> Bool {
+    if ca_setInput(id, selector, element: kAudioObjectPropertyElementMain, to: value) { return true }
+    let channels = ca_inputChannels(id)
+    return !channels.isEmpty && channels.map { ca_setInput(id, selector, element: $0, to: value) }.allSatisfy { $0 }
+}
+
+/// False if the mic has no mute control.
+func ca_setInputMuted(_ id: AudioDeviceID, _ muted: Bool) -> Bool {
+    ca_setInputControl(id, kAudioDevicePropertyMute, to: UInt32(muted ? 1 : 0))
+}
+
+/// Recording level in `0...1`. False if the mic has no level control.
+func ca_setInputVolume(_ id: AudioDeviceID, _ volume: Float) -> Bool {
+    ca_setInputControl(id, kVirtualMainVolumeSelector, to: Float32(volume))
+        || ca_setInputControl(id, kAudioDevicePropertyVolumeScalar, to: Float32(volume))
+}
+
+/// The loudest channel's recording level; nil without a level control.
+func ca_inputVolume(_ id: AudioDeviceID) -> Float? {
+    let scope = kAudioObjectPropertyScopeInput
+    return ca_readFloat32(id, kVirtualMainVolumeSelector, scope: scope)
+        ?? ca_readFloat32(id, kAudioDevicePropertyVolumeScalar, scope: scope)
+        ?? ca_inputChannels(id).compactMap { ca_readFloat32(id, kAudioDevicePropertyVolumeScalar, scope: scope, element: $0) }.max()
+}
+
+private func ca_inputMuteFlag(_ id: AudioDeviceID, element: AudioObjectPropertyElement) -> Bool? {
+    var address = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyMute, mScope: kAudioObjectPropertyScopeInput, mElement: element)
+    guard AudioObjectHasProperty(id, &address) else { return nil }
+    var muted: UInt32 = 0
+    var size = UInt32(MemoryLayout<UInt32>.size)
+    guard AudioObjectGetPropertyData(id, &address, 0, nil, &size, &muted) == noErr else { return nil }
+    return muted != 0
+}
+
+/// Whether nothing can be heard: muted, or the recording level is at zero.
+func ca_inputIsSilent(_ id: AudioDeviceID) -> Bool {
+    if let muted = ca_inputMuteFlag(id, element: kAudioObjectPropertyElementMain) {
+        if muted { return true }
+    } else {
+        let channels = ca_inputChannels(id).map { ca_inputMuteFlag(id, element: $0) }
+        if !channels.isEmpty, channels.allSatisfy({ $0 == true }) { return true }
+    }
+    return ca_inputVolume(id).map { $0 < 0.005 } ?? false
 }

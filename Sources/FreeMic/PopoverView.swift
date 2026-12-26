@@ -64,7 +64,7 @@ struct PopoverView: View {
 
             Divider().padding(.vertical, 12)
 
-            quickSetting
+            quickSettings
 
             Divider().padding(.vertical, 12)
 
@@ -158,11 +158,13 @@ struct PopoverView: View {
         .font(.system(size: 11))
     }
 
-    // MARK: - Quick setting
+    // MARK: - Quick settings
 
-    /// The one switch worth having at hand; the rest are in the settings window.
-    private var quickSetting: some View {
+    /// The switches worth having at hand; the rest are in the settings window.
+    private var quickSettings: some View {
         VStack(alignment: .leading, spacing: 10) {
+            settingRow(loc.t("静音麦克风", "Mute Mic"),
+                       isOn: Binding(get: { audio.micIsMuted }, set: { audio.setMicMuted($0) }))
             settingRow(loc.t("禁用蓝牙麦克风", "Disable Bluetooth Mic"),
                        isOn: $audio.lockBuiltInMic)
 

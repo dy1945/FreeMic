@@ -27,14 +27,8 @@ final class KeyboardLightEgg: ObservableObject {
 
     private let backlight = KeyboardBacklight()
     private lazy var hud = KeyboardLightHUDController()
-    private var hotKeys: [EventHotKeyRef] = []
-    private var handler: EventHandlerRef?
+    private var hotKeys: [UInt32] = []
 
-    /// Shared 4-char signature ('FrMc'); each action gets its own id.
-    private let signature = OSType(0x46724D63)
-    private static let hkToggle: UInt32 = 1     // ⌃K   → on/off
-    private static let hkBrighten: UInt32 = 2   // ⌃⌥=  → +1 step (the "+" key)
-    private static let hkDim: UInt32 = 3        // ⌃⌥-  → −1 step
     /// One brightness step for the brighten / dim hotkeys (20%).
     private let step: Float = 0.2
 
@@ -53,58 +47,26 @@ final class KeyboardLightEgg: ObservableObject {
     ///  than arrows so it doesn't collide with Magnet, which owns the ⌃⌥ + arrow
     ///  keys.)
     func start() {
-        guard enabled, handler == nil else { return }
-
-        var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard),
-                                 eventKind: UInt32(kEventHotKeyPressed))
-        // The handler is a bare C function pointer (no captures); we pass `self`
-        // through `userData`, read which hot key fired, then bounce back to it.
-        InstallEventHandler(GetApplicationEventTarget(), { _, event, userData -> OSStatus in
-            guard let userData, let event else { return OSStatus(eventNotHandledErr) }
-            var hkID = EventHotKeyID()
-            GetEventParameter(event, EventParamName(kEventParamDirectObject),
-                              EventParamType(typeEventHotKeyID), nil,
-                              MemoryLayout<EventHotKeyID>.size, nil, &hkID)
-            Unmanaged<KeyboardLightEgg>.fromOpaque(userData)
-                .takeUnretainedValue()
-                .handle(hkID.id)
-            return noErr
-        }, 1, &spec, Unmanaged.passUnretained(self).toOpaque(), &handler)
-
-        let ctrl = UInt32(controlKey)
-        let ctrlOpt = UInt32(controlKey | optionKey)
-        register(keyCode: UInt32(kVK_ANSI_K),     modifiers: ctrl,    id: Self.hkToggle)
-        register(keyCode: UInt32(kVK_ANSI_Equal), modifiers: ctrlOpt, id: Self.hkBrighten)
-        register(keyCode: UInt32(kVK_ANSI_Minus), modifiers: ctrlOpt, id: Self.hkDim)
+        guard enabled, hotKeys.isEmpty else { return }
+        register(kVK_ANSI_K, controlKey) { $0.toggle() }
+        register(kVK_ANSI_Equal, controlKey | optionKey) { [step] in $0.step(by: step) }
+        register(kVK_ANSI_Minus, controlKey | optionKey) { [step] in $0.step(by: -step) }
     }
 
-    /// Unregisters the hotkeys and removes the event handler. Idempotent.
+    /// Unregisters the hotkeys. Idempotent.
     func stop() {
-        hotKeys.forEach { UnregisterEventHotKey($0) }
+        hotKeys.forEach(HotKeyCenter.shared.unregister)
         hotKeys.removeAll()
-        if let handler {
-            RemoveEventHandler(handler)
-            self.handler = nil
-        }
     }
 
-    private func register(keyCode: UInt32, modifiers: UInt32, id: UInt32) {
-        var ref: EventHotKeyRef?
-        let hkID = EventHotKeyID(signature: signature, id: id)
-        RegisterEventHotKey(keyCode, modifiers, hkID, GetApplicationEventTarget(), 0, &ref)
-        if let ref { hotKeys.append(ref) }
-    }
-
-    /// Called on the main thread from the Carbon hot-key handler.
-    private func handle(_ id: UInt32) {
-        let level: Float
-        switch id {
-        case Self.hkToggle:   level = backlight.toggle()
-        case Self.hkBrighten: level = backlight.step(by: step)
-        case Self.hkDim:      level = backlight.step(by: -step)
-        default: return
+    /// `change` returns the new brightness, which the HUD then shows.
+    private func register(_ keyCode: Int, _ modifiers: Int, change: @escaping (KeyboardBacklight) -> Float) {
+        let id = HotKeyCenter.shared.register(keyCode: UInt32(keyCode), modifiers: UInt32(modifiers)) { [weak self] in
+            guard let self else { return }
+            let level = change(self.backlight)
+            self.hud.show(on: level > 0.01, level: level)
         }
-        hud.show(on: level > 0.01, level: level)
+        if let id { hotKeys.append(id) }
     }
 }
 
