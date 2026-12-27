@@ -17,7 +17,9 @@ cask "freemic" do
 
   # FreeMic isn't notarized, so macOS would block its first launch.
   postflight_steps do
-    run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{appdir}}/FreeMic.app"]
+    run "/usr/bin/xattr", args:           ["-dr", "com.apple.quarantine", "{{appdir}}/FreeMic.app"],
+                          writable_base:  :appdir,
+                          writable_paths: ["FreeMic.app"]
   end
 
   uninstall quit: "com.vibe.freemic"

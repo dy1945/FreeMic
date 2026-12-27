@@ -10,6 +10,8 @@
   **Mute mic** silences every mic at once, so it works even if a meeting app uses another one. There's a switch in the panel too, and the menu-bar icon shows it. It ends when FreeMic quits, or on the next launch after a crash. Virtual devices and iPhone mics are muted only while selected.
 - 🪶 **后台更省电**：耳机电量从每分钟读一次改为每 5 分钟一次，打开面板时会再读。多数耳机的电量要靠启动系统工具 `system_profiler` 读取，这是常驻时最大的开销。
   **Lighter in the background**: headphone battery is read every 5 minutes instead of every minute, and again when the panel opens. For most headsets that means launching `system_profiler`, the biggest cost while idle.
+- 🍺 **Homebrew 安装**：`brew tap dy1945/freemic https://github.com/dy1945/FreeMic`，再 `brew install --cask dy1945/freemic/freemic`。安装时会去掉 macOS 的隔离标记，首次打开不再被拦。
+  **Homebrew**: run the two commands above. Installing clears macOS's quarantine flag, so the first launch isn't blocked.
 - 💡 键盘灯快捷键的开关移到了设置 → 快捷键。
   The keyboard-light hotkeys' switch moved to Settings → Shortcuts.
 
