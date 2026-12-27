@@ -1,0 +1,24 @@
+# Temporary, not meant for master.
+name: Homebrew check
+on: {push: {branches: [claude/project-thread-85rp5t]}}
+permissions: {contents: read}
+jobs:
+  brew:
+    strategy: {fail-fast: false, matrix: {v: [chdir, path, legacy]}}
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          F=Casks/freemic.rb
+          [ ${{ matrix.v }} = path ] && sed -i '' 's|"FreeMic.app"\], chdir: :appdir|"/Applications/FreeMic.app"]|' $F
+          [ ${{ matrix.v }} = legacy ] && perl -0pi -e 's/postflight_steps do.*?\n  end/postflight do\n    system_command "\/usr\/bin\/xattr", args: ["-dr", "com.apple.quarantine", "#{appdir}\/FreeMic.app"]\n  end/s' $F
+          git checkout -qb t; git -c user.name=a -c user.email=a@b commit -qam t --allow-empty
+          p() { sed "s/^/BREW ${{ matrix.v }} /"; }
+          brew tap dy1945/freemic "file://$PWD" 2>&1 | p
+          brew install --cask dy1945/freemic/freemic 2>&1 | p
+          xattr -r /Applications/FreeMic.app 2>&1 | grep -c quarantine | p
+          open /Applications/FreeMic.app; sleep 4; pgrep -lx FreeMic | p
+          brew style dy1945/freemic 2>&1 | p
+          brew uninstall --zap --cask freemic 2>&1 | p
+          ls -d /Applications/FreeMic.app 2>&1 | p
