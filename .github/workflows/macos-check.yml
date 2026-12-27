@@ -4,15 +4,15 @@ on: {push: {branches: [claude/project-thread-85rp5t]}}
 permissions: {contents: read}
 jobs:
   brew:
-    strategy: {fail-fast: false, matrix: {v: [appdir]}}
+    strategy: {fail-fast: false, matrix: {v: [token, writable]}}
     runs-on: macos-26
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - run: |
           F=Casks/freemic.rb
-          [ ${{ matrix.v }} = path ] && sed -i '' 's|"FreeMic.app"\], chdir: :appdir|"/Applications/FreeMic.app"]|' $F
-          [ ${{ matrix.v }} = legacy ] && perl -0pi -e 's/postflight_steps do.*?\n  end/postflight do\n    system_command "\/usr\/bin\/xattr", args: ["-dr", "com.apple.quarantine", "#{appdir}\/FreeMic.app"]\n  end/s' $F
+          [ ${{ matrix.v }} = writable ] && sed -i '' 's|FreeMic.app"\]$|FreeMic.app"], writable_paths: ["FreeMic.app"], writable_base: :appdir|' $F
+          grep -n 'run "' $F
           git checkout -qb t; git -c user.name=a -c user.email=a@b commit -qam t --allow-empty
           p() { sed "s/^/BREW ${{ matrix.v }} /"; }
           brew tap dy1945/freemic "file://$PWD" 2>&1 | p
