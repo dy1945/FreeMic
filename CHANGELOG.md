@@ -1,5 +1,22 @@
 # 更新日志 · Changelog
 
+## v0.2.0 — 🎚️ 麦克风优先级与快捷键 / Mic priority and shortcuts
+
+- 🎚️ **麦克风优先级**：首选麦克风从一个变成一份可排序的列表。不用蓝牙麦时用最靠前的那个；它被拔掉就换下一个，插回来再切回去（正在使用当前麦克风时不打断）。v0.1.0 选过的首选麦克风会自动带过来（`UserDefaults` 键 `preferredMics`）。
+  **Mic priority**: the preferred mic is now an ordered list. FreeMic uses the topmost connected one instead of a Bluetooth mic, moves to the next when it's unplugged, and returns when it's back (unless the current mic is in use). The mic picked in v0.1.0 carries over (`UserDefaults` key `preferredMics`).
+- ⌨️ **全局快捷键**：在设置 → 快捷键里自己录制，可以静音 / 打开麦克风、切换到下一个麦克风、开关「禁用蓝牙麦克风」，屏幕顶部会弹出提示。默认都不设置，不需要额外权限。
+  **Global shortcuts**: record your own in Settings → Shortcuts to mute or unmute the mic, switch to the next one, or toggle “Disable Bluetooth mic”, each confirmed at the top of the screen. None are set by default, and no permission is needed.
+- 🔇 **静音麦克风**：一次静音所有麦克风，会议软件选了别的麦克风也有效；面板里也有开关，静音时菜单栏图标带标记。退出 FreeMic 时恢复，异常退出则在下次启动时恢复。虚拟声卡和 iPhone 麦克风只在正被选用时静音。
+  **Mute mic** silences every mic at once, so it works even if a meeting app uses another one. There's a switch in the panel too, and the menu-bar icon shows it. It ends when FreeMic quits, or on the next launch after a crash. Virtual devices and iPhone mics are muted only while selected.
+- 🪶 **后台更省电**：耳机电量从每分钟读一次改为每 5 分钟一次，打开面板时会再读。多数耳机的电量要靠启动系统工具 `system_profiler` 读取，这是常驻时最大的开销。
+  **Lighter in the background**: headphone battery is read every 5 minutes instead of every minute, and again when the panel opens. For most headsets that means launching `system_profiler`, the biggest cost while idle.
+- 🍺 **Homebrew 安装**：`brew tap dy1945/freemic https://github.com/dy1945/FreeMic`，再 `brew install --cask dy1945/freemic/freemic`。安装时会去掉 macOS 的隔离标记，首次打开不再被拦。
+  **Homebrew**: run the two commands above. Installing clears macOS's quarantine flag, so the first launch isn't blocked.
+- 💡 键盘灯快捷键的开关移到了设置 → 快捷键。
+  The keyboard-light hotkeys' switch moved to Settings → Shortcuts.
+
+---
+
 ## v0.1.0 — ⭐ 首选麦克风 / Preferred mic
 
 - ⭐ **首选麦克风**：在设置里选一个麦克风，离开蓝牙麦时切到它，重新插上时也会切回来（正在使用当前麦克风时不打断）。默认「自动」，内置麦优先。

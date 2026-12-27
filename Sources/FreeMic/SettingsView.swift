@@ -46,6 +46,8 @@ struct SettingsView: View {
         TabView {
             GeneralSettings(audio: audio)
                 .tabItem { Text(loc.t("通用", "General")) }
+            ShortcutSettings()
+                .tabItem { Text(loc.t("快捷键", "Shortcuts")) }
             HeadsetSettings(headset: audio.headset)
                 .tabItem { Text(loc.t("耳机与手势", "Headset & Gestures")) }
             CardSettings(audio: audio)
@@ -61,28 +63,21 @@ struct SettingsView: View {
 
 struct GeneralSettings: View {
     @ObservedObject var audio: AudioManager
-    @ObservedObject private var keyboardLight = KeyboardLightEgg.shared
     @ObservedObject private var loginItem = LoginItem.shared
     @ObservedObject private var updates = UpdateChecker.shared
     @ObservedObject private var loc = Localization.shared
 
     var body: some View {
         Form {
+            PreferredMicsSection(audio: audio)
             Section(loc.t("麦克风", "Microphone")) {
-                Picker(selection: preferredUID) {
-                    Text(loc.t("自动（内置优先）", "Automatic (built-in first)")).tag("")
-                    ForEach(preferredChoices, id: \.uid) { Text($0.title).tag($0.uid) }
-                } label: {
-                    Text(loc.t("首选麦克风", "Preferred mic"))
-                    Text(loc.t("不用蓝牙麦时切到它，重新插上也会切回来", "Used instead of a Bluetooth mic, and when plugged back in"))
-                }
                 Toggle(isOn: $audio.lockBuiltInMic) {
                     Text(loc.t("禁用蓝牙麦克风", "Disable Bluetooth mic"))
-                    Text(loc.t("输入一变成蓝牙麦就立刻切到首选麦克风", "Switches to the preferred mic at once"))
+                    Text(loc.t("输入一变成蓝牙麦就立刻按上面的顺序切走", "Switches to the best mic above at once"))
                 }
                 // Locking covers this one, so it shows as on and can't be changed.
                 Toggle(isOn: audio.lockBuiltInMic ? .constant(true) : $audio.autoRevertEnabled) {
-                    Text(loc.t("会议结束后切回首选麦克风", "Switch back to the preferred mic after calls"))
+                    Text(loc.t("会议结束后按上面的顺序切回", "Switch back to the best mic above after calls"))
                 }
                 .disabled(audio.lockBuiltInMic)
                 Toggle(isOn: $audio.hfpNotifyEnabled) {
@@ -107,10 +102,6 @@ struct GeneralSettings: View {
                 }
                 Toggle(isOn: $audio.volumeHUDEnabled) {
                     Text(loc.t("调音量时在屏幕顶部提示", "Show volume changes at the top of the screen"))
-                }
-                Toggle(isOn: $keyboardLight.enabled) {
-                    Text(loc.t("键盘灯快捷键", "Keyboard-light hotkeys"))
-                    Text(loc.t("⌃K 开关，⌃⌥= 调亮，⌃⌥- 调暗", "⌃K on/off, ⌃⌥= brighter, ⌃⌥- dimmer"))
                 }
             }
             Section {
@@ -138,31 +129,6 @@ struct GeneralSettings: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             loginItem.refresh()
         }
-    }
-
-    // MARK: Preferred mic
-
-    /// Mics to choose from: everything but Bluetooth, plus the preferred one
-    /// while it's unplugged.
-    private var preferredChoices: [(uid: String, title: String)] {
-        var choices = audio.inputDevices
-            .filter { !$0.isBluetooth && !$0.uid.isEmpty }
-            .map { (uid: $0.uid, title: $0.name) }
-        if let mic = audio.preferredMic, audio.preferredInput == nil {
-            choices.append((mic.uid, mic.name + loc.t("（未连接）", " (not connected)")))
-        }
-        return choices
-    }
-
-    /// The picker's selection by UID; empty means automatic.
-    private var preferredUID: Binding<String> {
-        Binding(
-            get: { audio.preferredInput?.uid ?? audio.preferredMic?.uid ?? "" },
-            set: { uid in
-                guard !uid.isEmpty else { return audio.setPreferredMic(nil) }
-                guard let mic = audio.inputDevices.first(where: { $0.uid == uid }) else { return }
-                audio.setPreferredMic(PreferredMic(uid: mic.uid, name: mic.name))
-            })
     }
 
     // MARK: Version
@@ -197,6 +163,121 @@ struct GeneralSettings: View {
             .foregroundColor: NSColor.secondaryLabelColor,
         ])
         NSApp.orderFrontStandardAboutPanel(options: [.credits: credits, .applicationName: "FreeMic"])
+    }
+}
+
+/// The mics to use instead of a Bluetooth one, in order. Drag a row onto
+/// another, or use its arrows.
+private struct PreferredMicsSection: View {
+    @ObservedObject var audio: AudioManager
+    @ObservedObject private var loc = Localization.shared
+
+    var body: some View {
+        Section {
+            ForEach(Array(audio.preferredMics.enumerated()), id: \.element) { index, mic in
+                row(mic, at: index)
+            }
+            LabeledContent {
+                Menu(loc.t("添加", "Add")) {
+                    ForEach(choices) { mic in
+                        Button(mic.name) { audio.setPreferredMics(audio.preferredMics + [PreferredMic(uid: mic.uid, name: mic.name)]) }
+                    }
+                }
+                .fixedSize()
+                .disabled(choices.isEmpty)
+            } label: {
+                if audio.preferredMics.isEmpty {
+                    Text(loc.t("自动（内置优先）", "Automatic (built-in first)"))
+                } else {
+                    Text(loc.t("都不在时用内置麦克风", "Built-in mic if none is connected")).foregroundStyle(.secondary)
+                }
+            }
+        } header: {
+            Text(loc.t("麦克风优先级", "Mic priority"))
+        } footer: {
+            Text(loc.t("不用蓝牙麦时，用最靠前的那个；拔掉就换下一个，插回来再切回去。",
+                       "The topmost connected mic is used instead of a Bluetooth one. Unplug it and the next takes over; plug it back in and it returns."))
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    /// Connected mics not in the list yet.
+    private var choices: [AudioManager.Device] {
+        let listed = audio.preferredMics.compactMap { $0.find(in: audio.inputDevices)?.id }
+        return audio.inputDevices.filter { !$0.isBluetooth && !$0.uid.isEmpty && !listed.contains($0.id) }
+    }
+
+    private func row(_ mic: PreferredMic, at index: Int) -> some View {
+        let isConnected = mic.find(in: audio.inputDevices) != nil
+        return HStack(spacing: 8) {
+            Text("\(index + 1)").monospacedDigit().foregroundStyle(.secondary)
+            Text(mic.name + (isConnected ? "" : loc.t("（未连接）", " (not connected)")))
+                .foregroundStyle(isConnected ? .primary : .secondary)
+                .lineLimit(1)
+            Spacer(minLength: 8)
+            button("chevron.up", loc.t("上移", "Move up")) { move(from: index, to: index - 1) }
+                .disabled(index == 0)
+            button("chevron.down", loc.t("下移", "Move down")) { move(from: index, to: index + 1) }
+                .disabled(index == audio.preferredMics.count - 1)
+            button("minus.circle", loc.t("移除", "Remove")) {
+                audio.setPreferredMics(audio.preferredMics.filter { $0 != mic })
+            }
+        }
+        .contentShape(Rectangle())
+        .draggable(Self.dragPrefix + String(index))
+        .dropDestination(for: String.self) { items, _ in
+            guard let item = items.first, item.hasPrefix(Self.dragPrefix),
+                  let source = Int(item.dropFirst(Self.dragPrefix.count)) else { return false }
+            move(from: source, to: index)
+            return true
+        }
+    }
+
+    private static let dragPrefix = "freemic-mic-"
+
+    private func button(_ symbol: String, _ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) { Image(systemName: symbol).frame(width: 16, height: 16).contentShape(Rectangle()) }
+            .buttonStyle(.borderless)
+            .help(title)
+            .accessibilityLabel(title)
+    }
+
+    private func move(from source: Int, to target: Int) {
+        var mics = audio.preferredMics
+        guard mics.indices.contains(source), mics.indices.contains(target), source != target else { return }
+        mics.insert(mics.remove(at: source), at: target)
+        audio.setPreferredMics(mics)
+    }
+}
+
+// MARK: - Shortcuts
+
+struct ShortcutSettings: View {
+    @ObservedObject private var keyboardLight = KeyboardLightEgg.shared
+    @ObservedObject private var loc = Localization.shared
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach(ShortcutAction.allCases) { ShortcutRow(action: $0) }
+            } footer: {
+                Text(loc.t("在任何 App 里都有效，不需要额外权限。静音对所有麦克风生效，退出 FreeMic 时恢复。",
+                           "They work in every app and need no permission. Muting covers all mics and ends when FreeMic quits."))
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Section {
+                Toggle(isOn: $keyboardLight.enabled) {
+                    Text(loc.t("键盘灯快捷键", "Keyboard-light hotkeys"))
+                    Text(loc.t("⌃K 开关，⌃⌥= 调亮，⌃⌥- 调暗", "⌃K on/off, ⌃⌥= brighter, ⌃⌥- dimmer"))
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .onDisappear { Shortcuts.shared.stopRecording() }
     }
 }
 
