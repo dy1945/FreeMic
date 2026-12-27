@@ -4,7 +4,7 @@ on: {push: {branches: [claude/project-thread-85rp5t]}}
 permissions: {contents: read}
 jobs:
   brew:
-    strategy: {fail-fast: false, matrix: {v: [chdir, path, legacy]}}
+    strategy: {fail-fast: false, matrix: {v: [appdir]}}
     runs-on: macos-26
     timeout-minutes: 15
     steps:
