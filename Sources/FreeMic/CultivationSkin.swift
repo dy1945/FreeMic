@@ -179,21 +179,23 @@ struct SwordArray: View {
     private static let spacing = 360 / Double(count)
 
     var body: some View {
-        ZStack {
-            Circle()
-                .stroke(paleJade.opacity(0.35), style: StrokeStyle(lineWidth: 0.8, dash: [2, 3]))
-                .frame(width: 103, height: 103)
-            ForEach(0..<Self.count, id: \.self) { index in
-                Sword()
-                    .offset(y: -52)
-                    .rotationEffect(.degrees(Double(index) * Self.spacing))
-            }
-        }
         // One place round and it looks the same again, so the loop has no seam.
-        .rotationEffect(.degrees(isMoving ? Self.spacing : 0))
-        .animation(isMoving ? .linear(duration: 4).repeatForever(autoreverses: false) : .default, value: isMoving)
-        .rotationEffect(.degrees(on ? 0 : -70))
+        LoopingPicture(isMoving: isMoving,
+                       loops: [.loop("transform.rotation.z", from: 0, to: -Self.spacing * .pi / 180, duration: 4)]) {
+            ZStack {
+                Circle()
+                    .stroke(paleJade.opacity(0.35), style: StrokeStyle(lineWidth: 0.8, dash: [2, 103 * .pi / 60 - 2]))   // five dashes a place
+                    .frame(width: 103, height: 103)
+                ForEach(0..<Self.count, id: \.self) { index in
+                    Sword()
+                        .offset(y: -52)
+                        .rotationEffect(.degrees(Double(index) * Self.spacing))
+                }
+            }
+            .frame(width: 128, height: 128)
+        }
         .frame(width: 128, height: 128)
+        .rotationEffect(.degrees(on ? 0 : -70))
         // Fades out before the case's lower half, so no tips stick out under it.
         .mask(LinearGradient(stops: [.init(color: .white, location: 0.5), .init(color: .clear, location: 0.72)],
                              startPoint: .top, endPoint: .bottom))
@@ -235,6 +237,14 @@ struct SpiritMountains: View {
           (0.80, 0.16), (0.90, 0.30), (1, 0.12)]),
     ]
 
+    private static let motes = (0..<26).map { mote in
+        let diameter = 1.2 + 1.8 * scatter(mote, 4)
+        return Particle(x: scatter(mote, 1), y: scatter(mote, 2), size: CGSize(width: diameter, height: diameter),
+                        color: (mote.isMultiple(of: 4) ? Color(red: 1, green: 0.84, blue: 0.45) : paleJade)
+                            .opacity(0.25 + 0.4 * scatter(mote, 5)),
+                        speed: -(7 + 12 * scatter(mote, 3)), sway: 4, swayPeriod: 8, hasGlow: true)
+    }
+
     var body: some View {
         ZStack {
             ForEach(Self.ranges.indices, id: \.self) { index in
@@ -243,23 +253,7 @@ struct SpiritMountains: View {
                     .fill(LinearGradient(colors: [range.color, range.color.opacity(0.1)],
                                          startPoint: .top, endPoint: .bottom))
             }
-            TimelineView(.animation(minimumInterval: 1 / 30, paused: !isMoving)) { timeline in
-                Canvas { context, size in
-                    let time = timeline.date.timeIntervalSinceReferenceDate
-                    for mote in 0..<26 {
-                        let sway = sin(time * 0.8 + scatter(mote, 0) * 6) * 4
-                        let x = scatter(mote, 1) * size.width + sway
-                        let risen = scatter(mote, 2) * size.height + time * (7 + 12 * scatter(mote, 3))
-                        let y = size.height + 3 - risen.truncatingRemainder(dividingBy: size.height + 6)
-                        let diameter = 1.2 + 1.8 * scatter(mote, 4)
-                        let color = mote.isMultiple(of: 4) ? Color(red: 1, green: 0.84, blue: 0.45) : paleJade
-                        let glow = CGRect(x: x - diameter, y: y - diameter, width: diameter * 3, height: diameter * 3)
-                        context.fill(Path(ellipseIn: glow), with: .color(color.opacity(0.10)))
-                        context.fill(Path(ellipseIn: CGRect(x: x, y: y, width: diameter, height: diameter)),
-                                     with: .color(color.opacity(0.25 + 0.4 * scatter(mote, 5))))
-                    }
-                }
-            }
+            ParticleField(particles: Self.motes, isMoving: isMoving)
         }
         .allowsHitTesting(false)
     }

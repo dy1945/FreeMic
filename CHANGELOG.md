@@ -1,5 +1,12 @@
 # 更新日志 · Changelog
 
+## 未发布 / Unreleased
+
+- 🗡️ **「凡人修仙」皮肤**：碧玉小瓶充电盒、青竹耳机柄、束发玉簪，外圈飞剑成阵，背后远山灵气。
+  **Cultivation skin**: a jade-vial case, bamboo-stemmed buds with topknots, a ring of flying swords and distant mountains.
+- 🔔 **「紫灵」皮肤**：紫玉匣、妙音铃、琴弦盒盖，玉笛耳机柄配面纱发髻，飘带绕匣，云海落花。
+  **Violet skin**: a violet jade casket with a chiming bell and a harp-strung lid, veiled buds on flutes, a silk scarf, clouds and falling petals.
+
 ## v0.1.0 — ⭐ 首选麦克风 / Preferred mic
 
 - ⭐ **首选麦克风**：在设置里选一个麦克风，离开蓝牙麦时切到它，重新插上时也会切回来（正在使用当前麦克风时不打断）。默认「自动」，内置麦优先。
