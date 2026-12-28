@@ -351,21 +351,14 @@ private struct SantaHat: View {
 private struct Snowfall: View {
     let isMoving: Bool
 
+    private static let flakes = (0..<30).map { flake in
+        let diameter = 1.2 + 2 * scatter(flake, 4)
+        return Particle(x: scatter(flake, 1), y: scatter(flake, 2), size: CGSize(width: diameter, height: diameter),
+                        color: .white.opacity(0.18 + 0.32 * scatter(flake, 5)),
+                        speed: 10 + 14 * scatter(flake, 3), sway: 5, swayPeriod: 10)
+    }
+
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: !isMoving)) { timeline in
-            Canvas { context, size in
-                let time = timeline.date.timeIntervalSinceReferenceDate
-                for flake in 0..<30 {
-                    let drift = sin(time * 0.6 + scatter(flake, 0) * 6) * 5
-                    let x = scatter(flake, 1) * size.width + drift
-                    let fallen = scatter(flake, 2) * size.height + time * (10 + 14 * scatter(flake, 3))
-                    let y = fallen.truncatingRemainder(dividingBy: size.height + 6) - 3
-                    let diameter = 1.2 + 2 * scatter(flake, 4)
-                    context.fill(Path(ellipseIn: CGRect(x: x, y: y, width: diameter, height: diameter)),
-                                 with: .color(.white.opacity(0.18 + 0.32 * scatter(flake, 5))))
-                }
-            }
-        }
-        .allowsHitTesting(false)
+        ParticleField(particles: Self.flakes, isMoving: isMoving).allowsHitTesting(false)
     }
 }

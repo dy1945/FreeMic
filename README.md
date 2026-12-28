@@ -89,6 +89,7 @@ FreeMic.app/Contents/MacOS/FreeMic --list
 | `Sources/FreeMic/CardSkin.swift` | 卡片皮肤：配色与贴图；加皮肤改这里 |
 | `Sources/FreeMic/CultivationSkin.swift` | 「凡人修仙」皮肤的贴图 |
 | `Sources/FreeMic/VioletSkin.swift` | 「紫灵」皮肤的贴图 |
+| `Sources/FreeMic/LayerAnimation.swift` | 皮肤里持续播放的动画，交给 Core Animation 合成以省 CPU |
 | `Sources/FreeMic/HeadsetLink.swift` | 直连华为耳机：何时连接、重试、状态发布与诊断报告 |
 | `Sources/FreeMic/HeadsetChannel.swift` | 蓝牙数据通道（IOBluetooth RFCOMM）的收发 |
 | `Sources/FreeMic/HeadsetHUD.swift` | 在耳机上切换降噪时的反馈胶囊 |

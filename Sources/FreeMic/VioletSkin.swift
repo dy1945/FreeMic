@@ -204,22 +204,26 @@ struct SilkAndSound: View {
     var body: some View {
         ZStack {
             ForEach(0..<2, id: \.self) { index in
-                Circle()
-                    .stroke(orchid, lineWidth: 0.9)
-                    .frame(width: 100 + CGFloat(index) * 14, height: 100 + CGFloat(index) * 14)
-                    .scaleEffect(isMoving ? 1.16 : 1)
-                    .opacity(isMoving ? 0 : 0.4 - Double(index) * 0.2)
-                    .animation(isMoving
-                               ? .easeOut(duration: 2.4).repeatForever(autoreverses: false).delay(Double(index) * 1.2)
-                               : .default,
-                               value: isMoving)
+                let diameter = 100 + CGFloat(index) * 14
+                LoopingPicture(isMoving: isMoving, loops: [.loop("transform.scale", from: 1, to: 1.16, duration: 2.4),
+                                                           .loop("opacity", from: 1, to: 0, duration: 2.4)]) {
+                    Circle()
+                        .stroke(orchid.opacity(0.4 - Double(index) * 0.2), lineWidth: 0.9)
+                        .frame(width: diameter, height: diameter)
+                        .padding(1)
+                }
+                .frame(width: diameter, height: diameter)
             }
-            Scarf()
-                .fill(LinearGradient(colors: [Color(red: 0.91, green: 0.72, blue: 1), Color(red: 0.56, green: 0.36, blue: 0.84)],
-                                     startPoint: .topLeading, endPoint: .bottomTrailing))
-                .frame(width: 128, height: 124)
-                .rotationEffect(.degrees(isMoving ? 2.5 : -2.5))
-                .animation(isMoving ? .easeInOut(duration: 1.9).repeatForever(autoreverses: true) : .default, value: isMoving)
+            LoopingPicture(isMoving: isMoving, loops: [.loop("transform.rotation.z", from: 0, to: -5 * Double.pi / 180,
+                                                             duration: 1.9, autoreverses: true)]) {
+                Scarf()
+                    .fill(LinearGradient(colors: [Color(red: 0.91, green: 0.72, blue: 1), Color(red: 0.56, green: 0.36, blue: 0.84)],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .frame(width: 128, height: 124)
+                    .rotationEffect(.degrees(-2.5))
+                    .frame(width: 136, height: 136)
+            }
+            .frame(width: 128, height: 124)
         }
         .scaleEffect(on ? 1 : 0.5)
         .opacity(on ? 1 : 0)
@@ -250,6 +254,12 @@ struct SilkAndSound: View {
 struct PetalClouds: View {
     let isMoving: Bool
 
+    private static let petals = (0..<20).map { petal in
+        Particle(x: scatter(petal, 1), y: scatter(petal, 2), size: CGSize(width: 4 + 2.6 * scatter(petal, 4), height: 2.6),
+                 color: (petal.isMultiple(of: 2) ? blossom : orchid).opacity(0.3 + 0.4 * scatter(petal, 7)),
+                 speed: 9 + 11 * scatter(petal, 3), sway: 9, swayPeriod: 7, turnPeriod: 4.5 + 10 * scatter(petal, 6))
+    }
+
     var body: some View {
         ZStack {
             CloudBank(top: 0.24, puffs: [(0.02, 0.17), (0.14, 0.12), (0.27, 0.18), (0.42, 0.12), (0.55, 0.17),
@@ -258,24 +268,7 @@ struct PetalClouds: View {
             CloudBank(top: 0.12, puffs: [(0, 0.12), (0.12, 0.16), (0.25, 0.10), (0.38, 0.15), (0.52, 0.11),
                                          (0.64, 0.14), (0.78, 0.17), (0.90, 0.12), (1, 0.15)])
                 .fill(cloud(Color(red: 0.14, green: 0.08, blue: 0.25)))
-            TimelineView(.animation(minimumInterval: 1 / 30, paused: !isMoving)) { timeline in
-                Canvas { context, size in
-                    let time = timeline.date.timeIntervalSinceReferenceDate
-                    for petal in 0..<20 {
-                        let sway = sin(time * 0.9 + scatter(petal, 0) * 6) * 9
-                        let x = scatter(petal, 1) * size.width + sway
-                        let fallen = scatter(petal, 2) * size.height + time * (9 + 11 * scatter(petal, 3))
-                        let y = fallen.truncatingRemainder(dividingBy: size.height + 10) - 5
-                        let length = 4 + 2.6 * scatter(petal, 4)
-                        var place = context
-                        place.translateBy(x: x, y: y)
-                        place.rotate(by: .radians(scatter(petal, 5) * 6 + time * (0.4 + scatter(petal, 6))))
-                        place.fill(Path(ellipseIn: CGRect(x: -length / 2, y: -1.3, width: length, height: 2.6)),
-                                   with: .color((petal.isMultiple(of: 2) ? blossom : orchid)
-                                       .opacity(0.3 + 0.4 * scatter(petal, 7))))
-                    }
-                }
-            }
+            ParticleField(particles: Self.petals, isMoving: isMoving)
         }
         .allowsHitTesting(false)
     }
